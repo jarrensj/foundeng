@@ -5,9 +5,10 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { executeMatch, MatchError, parseRequest } from "./match";
+import { executeMatch, loadSnapshot, MatchError, parseRequest } from "./match";
 import type { MatchRequest, Weights } from "./types";
 import prepared from "./prepared.json";
+import { PREVIEW } from "./preview";
 
 const BALANCED: Weights = { resilience: 25, launches: 25, online: 25, ownership: 25 };
 const GRIT: Weights = { resilience: 70, launches: 10, online: 10, ownership: 10 };
@@ -345,4 +346,51 @@ test("synthetic mode ignores the live token", async () => {
     const res = await executeMatch(req());
     assert.equal(res.meta.stage, "prepared");
   });
+});
+
+/**
+ * Deep-copy the real snapshot for a mutation test.
+ * @returns a mutable snapshot copy
+ */
+function snapCopy(): { version?: string; mode: string; candidates: { id: string; mode: string }[] } {
+  return JSON.parse(JSON.stringify(prepared));
+}
+
+test("loadSnapshot accepts the real snapshot as prepared", () => {
+  const pool = loadSnapshot(prepared);
+  assert.equal(pool.stage, "prepared");
+  assert.equal(pool.version, "prepared-v1");
+  assert.equal(pool.items.length, 7);
+});
+
+test("loadSnapshot falls back to preview on a broken envelope or row", () => {
+  const noVersion = snapCopy();
+  delete noVersion.version;
+  const blankVersion = { ...snapCopy(), version: "  " };
+  const liveEnvelope = { ...snapCopy(), mode: "live" };
+  const liveRow = snapCopy();
+  liveRow.candidates[1].mode = "live";
+  const dupIds = snapCopy();
+  dupIds.candidates[1].id = dupIds.candidates[0].id;
+  const empty = { ...snapCopy(), candidates: [] };
+  const badRow = snapCopy();
+  (badRow.candidates[0] as Record<string, unknown>).sig = null;
+  const cases: unknown[] = [
+    null,
+    [],
+    noVersion,
+    blankVersion,
+    liveEnvelope,
+    liveRow,
+    dupIds,
+    empty,
+    { ...snapCopy(), candidates: "x" },
+    badRow,
+  ];
+  for (const c of cases) {
+    const pool = loadSnapshot(c);
+    assert.equal(pool.stage, "preview");
+    assert.equal(pool.version, "preview-v1");
+    assert.equal(pool.items, PREVIEW);
+  }
 });

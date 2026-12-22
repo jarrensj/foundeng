@@ -113,40 +113,51 @@ function optString(v: unknown, max: number): string {
   return v.trim();
 }
 
-/**
- * Load the prepared snapshot once. Keeps the labeled preview when the snapshot
- * is empty or any row fails validation, so the API never claims a broken
- * snapshot is prepared.
- * @returns prepared rows with their stage and data version
- */
-function loadSynthetic(): {
+export interface SyntheticPool {
   items: Prepared[];
   stage: "preview" | "prepared";
   version: string;
-} {
-  const snap = prepared as unknown as PreparedSnapshot;
+}
+
+/**
+ * Check a prepared snapshot envelope and every row, or fall back to the
+ * labeled preview, so the API never calls a broken snapshot prepared.
+ * @param snap parsed prepared.json content
+ * @returns the snapshot rows as stage "prepared", or PREVIEW as stage "preview"
+ */
+export function loadSnapshot(snap: unknown): SyntheticPool {
   try {
-    if (snap.mode !== "synthetic" || !snap.candidates.length)
-      throw new Error("empty or non-synthetic snapshot");
-    snap.candidates.forEach(validatePrepared);
-    return { items: snap.candidates, stage: "prepared", version: snap.version };
+    if (!snap || typeof snap !== "object" || Array.isArray(snap))
+      throw new Error("snapshot is not an object");
+    const s = snap as Partial<PreparedSnapshot>;
+    if (typeof s.version !== "string" || !s.version.trim())
+      throw new Error("snapshot version is missing");
+    if (s.mode !== "synthetic") throw new Error("snapshot mode is not synthetic");
+    if (!Array.isArray(s.candidates) || !s.candidates.length)
+      throw new Error("snapshot has no candidates");
+    const ids = new Set<string>();
+    for (const p of s.candidates) {
+      if (!p || typeof p !== "object") throw new Error("snapshot row is not an object");
+      if (p.mode !== "synthetic")
+        throw new Error("snapshot row " + String(p.id) + " is not synthetic");
+      if (ids.has(p.id)) throw new Error("duplicate snapshot id " + p.id);
+      ids.add(p.id);
+      validatePrepared(p);
+    }
+    return { items: s.candidates, stage: "prepared", version: s.version };
   } catch (e) {
     console.error("prepared snapshot rejected; serving preview", e);
     return { items: PREVIEW, stage: "preview", version: "preview-v1" };
   }
 }
 
-const SYNTHETIC = loadSynthetic();
+const SYNTHETIC = loadSnapshot(prepared);
 
 /**
  * The current synthetic source.
  * @returns prepared rows with their stage and data version
  */
-function syntheticPool(): {
-  items: Prepared[];
-  stage: "preview" | "prepared";
-  version: string;
-} {
+function syntheticPool(): SyntheticPool {
   return SYNTHETIC;
 }
 
