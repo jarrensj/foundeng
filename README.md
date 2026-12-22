@@ -24,7 +24,7 @@ Live: https://foundeng.vercel.app
 
 ## Data rules
 
-- **Sample profiles are simulated.** The built-in candidates are fictional and labeled that way in the UI.
+- **Sample profiles are simulated.** The built-in candidates are fictional sample profiles; only live search returns real people.
 - **Real people come from live search only.** Someone is shown only when their name is on a page the search actually returned, matches the page author, or matches the owner of a GitHub repo on that page. Their score stays empty unless a signal is measured from public data; it is never estimated.
 - **No X (Twitter) data.** The app never fetches x.com or twitter.com, and live search excludes them.
 - **Nothing is stored.** Searches aren't saved. With live search on, the search text goes to Exa to find people.
