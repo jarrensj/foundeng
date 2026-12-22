@@ -92,7 +92,7 @@ function row(
       },
     ],
     badges: [],
-    vouches: { n: 0, companies: [], replies: [] },
+    vouches: { n: 0, companies: [], replies: [], praise: [] },
     tweets: [],
     evidence: {
       [ref]: {

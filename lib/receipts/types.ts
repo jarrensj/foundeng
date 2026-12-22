@@ -81,13 +81,14 @@ export interface PeerReply {
   co: string | null;
   on: string;
   text: string;
-  kind: "substantive_question" | "specific_feedback";
+  kind: "substantive_question" | "specific_feedback" | "praise";
   evidenceIds: Id[];
 }
 export interface Vouches {
   n: number;
   companies: string[];
   replies: PeerReply[];
+  praise: PeerReply[];
 }
 export interface StandoutTweet {
   id: Id;
