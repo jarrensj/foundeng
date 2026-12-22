@@ -216,7 +216,12 @@ async function withLive(
   }
 }
 
-const ON = { RECEIPTS_LIVE: "1", EXA_API_KEY: "test-key" };
+const ON = {
+  RECEIPTS_LIVE: "1",
+  EXA_API_KEY: "test-key",
+  RECEIPTS_LIVE_TOKEN: undefined,
+  RECEIPTS_LIVE_MAX: "1000",
+};
 
 /**
  * Assert that a promise rejects with a MatchError code.
@@ -230,7 +235,7 @@ async function rejectsCode(p: Promise<unknown>, code: string): Promise<void> {
 test("live without env gives LIVE_UNAVAILABLE and makes no fetch", async () => {
   let calls = 0;
   await withLive(
-    { RECEIPTS_LIVE: undefined, EXA_API_KEY: undefined },
+    { ...ON, RECEIPTS_LIVE: undefined, EXA_API_KEY: undefined },
     async () => {
       calls++;
       return new Response("{}");
@@ -291,4 +296,53 @@ test("executeMatch does not mutate the prepared snapshot", async () => {
   const before = JSON.stringify(prepared);
   await executeMatch(req({ weights: GRIT, interests: ["devtools"] }));
   assert.equal(JSON.stringify(prepared), before);
+});
+
+test("live token: missing or wrong gives 503 without fetch, right token reaches fetch", async () => {
+  let calls = 0;
+  const stub = async () => {
+    calls++;
+    return new Response(JSON.stringify(exaBody()));
+  };
+  const env = { ...ON, RECEIPTS_LIVE_TOKEN: "s3cret-token" };
+  await withLive(env, stub, async () => {
+    await rejectsCode(executeMatch(req({ mode: "live" })), "LIVE_UNAVAILABLE");
+    await rejectsCode(
+      executeMatch(req({ mode: "live" }), { liveToken: "wrong" }),
+      "LIVE_UNAVAILABLE",
+    );
+    await rejectsCode(
+      executeMatch(req({ mode: "live" }), { liveToken: "s3cret-tokeX" }),
+      "LIVE_UNAVAILABLE",
+    );
+    assert.equal(calls, 0);
+    const res = await executeMatch(req({ mode: "live" }), { liveToken: "s3cret-token" });
+    assert.equal(calls, 1);
+    assert.equal(res.candidates.length, 1);
+  });
+});
+
+test("live cap: RECEIPTS_LIVE_MAX reached gives 503 without fetch", async () => {
+  let calls = 0;
+  const stub = async () => {
+    calls++;
+    return new Response(JSON.stringify(exaBody()));
+  };
+  await withLive({ ...ON, RECEIPTS_LIVE_MAX: "0" }, stub, () =>
+    rejectsCode(executeMatch(req({ mode: "live" })), "LIVE_UNAVAILABLE"),
+  );
+  assert.equal(calls, 0);
+  await withLive(ON, stub, async () => {
+    await executeMatch(req({ mode: "live" }));
+  });
+  assert.equal(calls, 1);
+});
+
+test("synthetic mode ignores the live token", async () => {
+  await withLive({ ...ON, RECEIPTS_LIVE_TOKEN: "s3cret-token" }, async () => {
+    throw new Error("fetch must not run");
+  }, async () => {
+    const res = await executeMatch(req());
+    assert.equal(res.meta.stage, "prepared");
+  });
 });

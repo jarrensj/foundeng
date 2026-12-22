@@ -4,6 +4,7 @@
  * Author: qdrtech
  * Date: 2026-12-21
  */
+import { timingSafeEqual } from "node:crypto";
 import { SIGNAL_KEYS } from "./types";
 import type {
   Candidate,
@@ -206,12 +207,65 @@ function prepareLive(raw: RawCandidate): Prepared | null {
 }
 
 /**
- * Run one live match: discover, extract, draft, validate, rank.
- * @param req validated live request
- * @returns ranked live candidates and live metadata
- * @throws MatchError with a LIVE_* code when discovery fails
+ * Caller context that the HTTP layer passes in.
  */
-async function executeLive(req: MatchRequest): Promise<MatchResponse> {
+export interface MatchOptions {
+  liveToken?: string | null;
+}
+
+export const LIVE_TOKEN_HEADER = "x-receipts-live-token";
+const DEFAULT_LIVE_MAX = 25;
+let liveCalls = 0;
+
+/**
+ * Compare two secrets in constant time.
+ * @param given value from the request
+ * @param expected configured value
+ * @returns true only when both have the same bytes
+ */
+function sameSecret(given: string, expected: string): boolean {
+  const a = Buffer.from(given);
+  const b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+/**
+ * Read the per-process live call cap.
+ * @returns RECEIPTS_LIVE_MAX as a non-negative integer, else 25
+ */
+function liveMax(): number {
+  const raw = process.env.RECEIPTS_LIVE_MAX;
+  const n = raw === undefined || raw.trim() === "" ? NaN : Number(raw);
+  return Number.isInteger(n) && n >= 0 ? n : DEFAULT_LIVE_MAX;
+}
+
+/**
+ * Allow one paid live call or refuse. Checks RECEIPTS_LIVE_TOKEN when set,
+ * then spends one call from the per-process RECEIPTS_LIVE_MAX budget.
+ * @param opts caller context with the request token
+ * @throws MatchError with LIVE_UNAVAILABLE when the token or budget fails
+ */
+function guardLive(opts: MatchOptions): void {
+  const expected = process.env.RECEIPTS_LIVE_TOKEN;
+  if (expected && !sameSecret(opts.liveToken ?? "", expected))
+    fail("LIVE_UNAVAILABLE", "Live discovery is not authorized");
+  if (liveCalls >= liveMax())
+    fail("LIVE_UNAVAILABLE", "Live discovery budget is spent");
+  liveCalls += 1;
+}
+
+/**
+ * Run one live match: guard, discover, extract, draft, validate, rank.
+ * @param req validated live request
+ * @param opts caller context with the request token
+ * @returns ranked live candidates and live metadata
+ * @throws MatchError with a LIVE_* code when the guard or discovery fails
+ */
+async function executeLive(
+  req: MatchRequest,
+  opts: MatchOptions,
+): Promise<MatchResponse> {
+  guardLive(opts);
   const raw = await discover(req);
   const items = raw
     .filter((c) => c.mode === "live")
@@ -237,11 +291,15 @@ async function executeLive(req: MatchRequest): Promise<MatchResponse> {
 /**
  * Run one match request against the selected source.
  * @param req validated request
+ * @param opts caller context; liveToken is checked in live mode
  * @returns ranked candidates and response metadata
  * @throws MatchError with a LIVE_* code when live discovery fails
  */
-export async function executeMatch(req: MatchRequest): Promise<MatchResponse> {
-  if (req.mode === "live") return executeLive(req);
+export async function executeMatch(
+  req: MatchRequest,
+  opts: MatchOptions = {},
+): Promise<MatchResponse> {
+  if (req.mode === "live") return executeLive(req, opts);
   const pool = syntheticPool();
   const { items, topics, status } = selectPrepared(pool.items, req);
   return {
