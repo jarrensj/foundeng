@@ -602,7 +602,7 @@ export function extract(raw: RawCandidate): ReceiptCore {
     handle: raw.handle,
     role: raw.role,
     mode: raw.mode,
-    pfp: null,
+    pfp: raw.mode === "synthetic" ? (raw.pfp ?? null) : null,
     socials: { ...raw.socials },
     topics: [...raw.topics],
     headline,
