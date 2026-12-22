@@ -1,12 +1,12 @@
 /**
  * Tests for template() and generate(): stage copy gating, citations, generic
- * fallback and the model-failure fallback.
+ * fallback, and model output checks with a stubbed fetch (no real calls).
  * Author: qdrtech
  * Date: 2026-12-21
  */
-import { test } from "node:test";
+import { afterEach, beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
-import { generate, template } from "./copy";
+import { MODEL_TIMEOUT_MS, generate, generateReport, selectFacts, template } from "./copy";
 import { extract, validatePrepared } from "./evidence";
 import type { RawCandidate } from "./types";
 
@@ -97,7 +97,129 @@ test("dm stays at or under 280 characters for long names and excerpts", () => {
   assert.ok(d.dm.length <= 280, String(d.dm.length));
 });
 
-test("model failure fallback: generate returns the template without a provider key", async () => {
-  const core = extract(tiny("mara", MARA_HERO));
+const realFetch = globalThis.fetch;
+const realKey = process.env.ANTHROPIC_API_KEY;
+let calls: { url: string; init: RequestInit }[] = [];
+
+/**
+ * Replace fetch with a stub that records calls and runs a handler.
+ * @param handler returns the stub response or throws
+ */
+function stubFetch(handler: (init: RequestInit) => Response | Promise<Response>): void {
+  globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
+    calls.push({ url: String(url), init: init ?? {} });
+    return handler(init ?? {});
+  }) as typeof fetch;
+}
+
+/**
+ * Build a Messages API response body that carries the given JSON as text.
+ * @param out model output object
+ * @param stop stop_reason value
+ * @returns HTTP 200 response
+ */
+function modelResponse(out: unknown, stop = "end_turn"): Response {
+  return Response.json({ stop_reason: stop, content: [{ type: "text", text: JSON.stringify(out) }] });
+}
+
+beforeEach(() => {
+  calls = [];
+  process.env.ANTHROPIC_API_KEY = "test-key-not-real";
+  stubFetch(() => {
+    throw new Error("unexpected fetch");
+  });
+});
+
+afterEach(() => {
+  globalThis.fetch = realFetch;
+  if (realKey === undefined) delete process.env.ANTHROPIC_API_KEY;
+  else process.env.ANTHROPIC_API_KEY = realKey;
+});
+
+const maraCore = () => extract(tiny("mara", MARA_HERO));
+const goodOutput = (id: string) => ({
+  tldr: { text: "Mara built a replay debugger that caught a duplicate queue job after a retry.", refs: [id] },
+  dm: { text: "Hi Mara, I saw your replay debugger catch a duplicate queue job after a retry. Open to a short chat about it?", refs: [id] },
+  questions: [
+    { text: "How did you carry the idempotency key across both attempts?", refs: [id] },
+    { text: "What did the replay show about the retry boundary?", refs: [id] },
+  ],
+});
+
+test("model: valid output becomes a model draft with cited refs", async () => {
+  const core = maraCore();
+  const id = selectFacts(core)[0].id;
+  stubFetch(() => modelResponse(goodOutput(id)));
+  const r = await generateReport(core);
+  assert.equal(r.fallback, null);
+  assert.equal(r.draft.copySource, "model");
+  assert.deepEqual(r.draft.copyRefs.dm, [id]);
+  assert.equal(calls.length, 1);
+  const body = JSON.parse(String(calls[0].init.body));
+  assert.equal(body.model, "claude-opus-5-5");
+  assert.ok(body.output_config.format.schema);
+  assert.ok(JSON.parse(body.messages[0].content).facts.length <= 6);
+  assert.ok(calls[0].init.signal instanceof AbortSignal);
+  validatePrepared({ ...core, ...r.draft });
+});
+
+test("model: a ref outside the evidence falls back to the template", async () => {
+  const core = maraCore();
+  const out = goodOutput(selectFacts(core)[0].id);
+  out.questions[1].refs = ["mara:invented"];
+  stubFetch(() => modelResponse(out));
+  const r = await generateReport(core);
+  assert.equal(r.fallback, "unknown ref mara:invented");
+  assert.deepEqual(r.draft, template(core));
+});
+
+test("model: an overlong DM falls back to the template", async () => {
+  const core = maraCore();
+  const out = goodOutput(selectFacts(core)[0].id);
+  out.dm.text = "Hi Mara, " + "a".repeat(280);
+  stubFetch(() => modelResponse(out));
+  const r = await generateReport(core);
+  assert.equal(r.fallback, "dm over 280 characters");
+  assert.equal(r.draft.copySource, "template");
+});
+
+test("model: invented numbers, wrong name, extra questions and refusals fall back", async () => {
+  const core = maraCore();
+  const id = selectFacts(core)[0].id;
+  const num = goodOutput(id);
+  num.tldr.text = "Mara cut retries by 40% with a replay debugger.";
+  stubFetch(() => modelResponse(num));
+  assert.equal((await generateReport(core)).fallback, "unsupported number 40");
+  const name = goodOutput(id);
+  name.dm.text = "Hi Maria, open to a short chat about your replay debugger?";
+  stubFetch(() => modelResponse(name));
+  assert.equal((await generateReport(core)).fallback, "name missing from tldr or dm");
+  const three = goodOutput(id);
+  three.questions.push({ text: "A third question?", refs: [id] });
+  stubFetch(() => modelResponse(three));
+  assert.equal((await generateReport(core)).fallback, "more than 2 questions");
+  stubFetch(() => modelResponse(goodOutput(id), "refusal"));
+  assert.equal((await generateReport(core)).fallback, "stop_reason refusal");
+  stubFetch(() => new Response("nope", { status: 500 }));
+  assert.equal((await generateReport(core)).fallback, "http 500");
+});
+
+test("model: a timeout falls back to the template with no retry", async () => {
+  const core = maraCore();
+  stubFetch(() => {
+    throw new DOMException("The operation timed out.", "TimeoutError");
+  });
+  const r = await generateReport(core);
+  assert.equal(r.fallback, "timeout");
+  assert.deepEqual(r.draft, template(core));
+  assert.equal(calls.length, 1);
+  assert.equal(MODEL_TIMEOUT_MS, 8000);
+});
+
+test("model failure fallback: a missing key returns the template without a request", async () => {
+  delete process.env.ANTHROPIC_API_KEY;
+  const core = maraCore();
   assert.deepEqual(await generate(core), template(core));
+  assert.equal((await generateReport(core)).fallback, "missing ANTHROPIC_API_KEY");
+  assert.equal(calls.length, 0);
 });
