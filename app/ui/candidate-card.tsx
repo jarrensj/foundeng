@@ -9,11 +9,19 @@ import { useTweenedNumber } from "./motion";
 type Props = {
   candidate: Candidate;
   position: number;
+  shortlisted: boolean;
   /** Opens the drawer; "peers" opens it scrolled to the peer replies. */
   onOpen: (section?: DrawerSection) => void;
+  onToggleShortlist: () => void;
 };
 
-export function CandidateCard({ candidate: c, position, onOpen }: Props) {
+export function CandidateCard({
+  candidate: c,
+  position,
+  shortlisted,
+  onOpen,
+  onToggleShortlist,
+}: Props) {
   // Same normalisation as the backend, so "local first" highlights a "local-first" chip.
   const shared = new Set(c.overlap.map(norm));
   return (
@@ -37,6 +45,8 @@ export function CandidateCard({ candidate: c, position, onOpen }: Props) {
           </div>
           <p className="mt-0.5 text-sm text-zinc-600 dark:text-zinc-400">{c.headline}</p>
         </div>
+        {/* Sits above the card overlay so starring does not open the drawer. */}
+        <ShortlistToggle name={c.name} pressed={shortlisted} onToggle={onToggleShortlist} />
         <Score score={c.score} position={position} />
       </div>
 
@@ -182,5 +192,50 @@ export function VerdictTag({ verdict }: { verdict: Candidate["company"]["verdict
     <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${v.className}`}>
       {v.label}
     </span>
+  );
+}
+
+const STAR_PATH =
+  "M12 2.6 14.7 8.7l6.6.6-5 4.4 1.5 6.5L12 16.8 6.2 20.2l1.5-6.5-5-4.4 6.6-.6L12 2.6Z";
+
+/** Accessible star toggle used on the card and in the drawer header. */
+export function ShortlistToggle({
+  name,
+  pressed,
+  onToggle,
+}: {
+  name: string;
+  pressed: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={pressed}
+      aria-label={pressed ? `Remove ${name} from shortlist` : `Shortlist ${name}`}
+      onClick={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        onToggle();
+      }}
+      onPointerDown={(e) => e.stopPropagation()}
+      className="shortlist-toggle relative z-10 -mt-0.5 inline-flex size-10 items-center justify-center rounded-md text-zinc-400 transition-[color,background-color,transform] duration-150 hover:bg-zinc-100 hover:text-zinc-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 aria-pressed:text-zinc-900 motion-reduce:transition-none motion-reduce:active:scale-100 dark:hover:bg-zinc-800 dark:hover:text-zinc-200 dark:focus-visible:outline-zinc-100 dark:aria-pressed:text-zinc-50"
+    >
+      <svg viewBox="0 0 24 24" className="shortlist-star size-5" aria-hidden>
+        <path
+          className="shortlist-star-outline"
+          d={STAR_PATH}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinejoin="round"
+        />
+        <path
+          className="shortlist-star-fill motion-reduce:animate-none motion-reduce:transition-none"
+          d={STAR_PATH}
+          fill="currentColor"
+        />
+      </svg>
+    </button>
   );
 }

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { SIGNAL_KEYS } from "@/lib/receipts/types";
 import type { Candidate, EvidenceItem, PeerReply } from "@/lib/receipts/types";
 import { PEER_KINDS, SIGNALS, formatDate } from "./copy";
-import { Avatar, VerdictTag } from "./candidate-card";
+import { Avatar, ShortlistToggle, VerdictTag } from "./candidate-card";
 import { PeerPost } from "./peer-post";
 
 /** A section the drawer can open scrolled to. */
@@ -12,11 +12,19 @@ type Props = {
   candidate: Candidate | null;
   /** Open scrolled to this section instead of the top. */
   section?: DrawerSection;
+  shortlisted: boolean;
   onClose: () => void;
+  onToggleShortlist: () => void;
 };
 
 /** Right-hand drawer with everything behind one candidate's score. */
-export function CandidateDrawer({ candidate, section, onClose }: Props) {
+export function CandidateDrawer({
+  candidate,
+  section,
+  shortlisted,
+  onClose,
+  onToggleShortlist,
+}: Props) {
   const ref = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -48,14 +56,26 @@ export function CandidateDrawer({ candidate, section, onClose }: Props) {
       {candidate && (
         <Body
           c={candidate}
+          shortlisted={shortlisted}
           onClose={() => ref.current?.close()}
+          onToggleShortlist={onToggleShortlist}
         />
       )}
     </dialog>
   );
 }
 
-function Body({ c, onClose }: { c: Candidate; onClose: () => void }) {
+function Body({
+  c,
+  shortlisted,
+  onClose,
+  onToggleShortlist,
+}: {
+  c: Candidate;
+  shortlisted: boolean;
+  onClose: () => void;
+  onToggleShortlist: () => void;
+}) {
   const cited = citedEvidence(c);
   const socials = (
     [
@@ -78,6 +98,7 @@ function Body({ c, onClose }: { c: Candidate; onClose: () => void }) {
           <p className="text-sm text-zinc-500">{c.handle}</p>
           <p className="mt-1 text-sm text-zinc-700 dark:text-zinc-300">{c.headline}</p>
         </div>
+        <ShortlistToggle name={c.name} pressed={shortlisted} onToggle={onToggleShortlist} />
         <div className="text-right">
           <p className="text-3xl leading-tight font-semibold tabular-nums">{c.score ?? "–"}</p>
           <p className="text-[11px] text-zinc-500">
