@@ -69,11 +69,13 @@ type Scenario = {
   highlights: Record<number, string>;
   likesFor: (i: number) => number;
   projects: ProjectSpec[];
+  handle: string;
 };
 
 const KAI: Scenario = {
   id: "kai",
   name: "Kai",
+  handle: "@kai_ships",
   role: "eng",
   topics: ["local-first", "devtools", "distributed systems"],
   streak: 72,
@@ -149,6 +151,7 @@ const KAI: Scenario = {
 const MARA: Scenario = {
   id: "mara",
   name: "Mara",
+  handle: "@mara_traces",
   role: "eng",
   topics: ["local-first", "devtools", "distributed systems"],
   streak: 187,
@@ -211,6 +214,7 @@ const MARA: Scenario = {
 const DANI: Scenario = {
   id: "dani",
   name: "Dani",
+  handle: "@dani_grows",
   role: "gtm",
   topics: ["growth", "developer tools", "campaigns"],
   streak: 36,
@@ -350,7 +354,7 @@ function build(s: Scenario): RawCandidate {
   return {
     id: s.id,
     name: s.name,
-    handle: "@demo_" + s.id,
+    handle: s.handle,
     role: s.role,
     mode: "synthetic",
     socials: { x: null, github: null, site: null },
@@ -400,26 +404,26 @@ function addPeer(raw: RawCandidate, peer: RawPeer): void {
  */
 function enrichKai(raw: RawCandidate): RawCandidate {
   raw.employmentKnown = true;
-  raw.employment = { handle: "@demo_sync_co", from: at(40), until: at(150), complete: true };
+  raw.employment = { handle: "@larkspursync", from: at(40), until: at(150), complete: true };
   addCompanyPost(
     raw,
-    { id: "kai:org:0", companyHandle: "@demo_sync_co", at: at(20), kind: "release", releaseId: "demo_co:release:0", evidenceId: "kai:org:0:proof" },
-    "Demo Sync Co. announced Sync Console beta, before Kai's recorded tenure.",
+    { id: "kai:org:0", companyHandle: "@larkspursync", at: at(20), kind: "release", releaseId: "demo_co:release:0", evidenceId: "kai:org:0:proof" },
+    "Larkspur Sync announced Sync Console beta, before Kai's recorded tenure.",
   );
   addCompanyPost(
     raw,
-    { id: "kai:org:3", companyHandle: "@demo_sync_co", at: at(90), kind: "teaser", releaseId: null, evidenceId: "kai:org:3:proof" },
-    "Demo Sync Co. teased something new for sync teams.",
+    { id: "kai:org:3", companyHandle: "@larkspursync", at: at(90), kind: "teaser", releaseId: null, evidenceId: "kai:org:3:proof" },
+    "Larkspur Sync teased something new for sync teams.",
   );
   addCompanyPost(
     raw,
-    { id: "kai:org:1", companyHandle: "@demo_sync_co", at: at(100), kind: "release", releaseId: "demo_co:release:1", evidenceId: "kai:org:1:proof" },
-    "Demo Sync Co. announced Sync Console v1.",
+    { id: "kai:org:1", companyHandle: "@larkspursync", at: at(100), kind: "release", releaseId: "demo_co:release:1", evidenceId: "kai:org:1:proof" },
+    "Larkspur Sync announced Sync Console v1.",
   );
   addCompanyPost(
     raw,
-    { id: "kai:org:2", companyHandle: "@demo_sync_co", at: at(101), kind: "release", releaseId: "demo_co:release:1", evidenceId: "kai:org:2:proof" },
-    "Demo Sync Co. repeated the v1 launch announcement.",
+    { id: "kai:org:2", companyHandle: "@larkspursync", at: at(101), kind: "release", releaseId: "demo_co:release:1", evidenceId: "kai:org:2:proof" },
+    "Larkspur Sync repeated the v1 launch announcement.",
   );
   raw.sources.push({
     id: "kai:project:fork:0:proof",
@@ -473,19 +477,19 @@ function enrichMara(raw: RawCandidate): RawCandidate {
     evidenceId: "mara:peer:" + n + ":proof",
   });
   const replies: RawPeer[] = [
-    peer(1, "demo_peer_1", "Platform engineer", "Demo Queue Co.", heroId,
+    peer(1, "demo_peer_1", "Platform engineer", "Quillqueue", heroId,
       "How do you preserve the idempotency key between retry attempts?", "substantive_question", false),
-    peer(2, "demo_peer_2", "Systems engineer", "Demo Tools Co.", heroId,
+    peer(2, "demo_peer_2", "Systems engineer", "Tidewell Tools", heroId,
       "The duplicate execution trace isolates the retry boundary clearly.", "specific_feedback", false),
-    peer(3, "demo_peer_1", "Platform engineer", "Demo Queue Co.", heroId,
+    peer(3, "demo_peer_1", "Platform engineer", "Quillqueue", heroId,
       "Writing the key inside the claim transaction is the right fix; we hit the same race.", "specific_feedback", false),
     peer(4, "demo_peer_3", "Developer", null, heroId,
       "Nice!", "generic", false),
-    peer(5, "demo_peer_4", "Engineer", "Demo Replay Labs", heroId,
+    peer(5, "demo_peer_4", "Engineer", "Fernhollow Labs", heroId,
       "Does the replay also catch duplicates across two workers?", "substantive_question", true),
     peer(6, "mara", "Author", null, heroId,
       "Adding the fix notes in the next reply.", "specific_feedback", false),
-    peer(7, "demo_peer_5", "Backend engineer", "Demo Infra Co.", "external:post:1",
+    peer(7, "demo_peer_5", "Backend engineer", "Brackwater Infra", "external:post:1",
       "Which queue library does this use for retries?", "substantive_question", false),
   ];
   for (const r of replies) addPeer(raw, r);
@@ -500,17 +504,17 @@ function enrichMara(raw: RawCandidate): RawCandidate {
  */
 function enrichDani(raw: RawCandidate): RawCandidate {
   raw.employmentKnown = true;
-  raw.employment = { handle: "@demo_growth_co", from: at(10), until: at(160), complete: true };
+  raw.employment = { handle: "@saltmarshgrowth", from: at(10), until: at(160), complete: true };
   addCompanyPost(
     raw,
-    { id: "dani:org:1", companyHandle: "@demo_growth_co", at: at(70), kind: "teaser", releaseId: null, evidenceId: "dani:org:1:proof" },
-    "Demo Growth Co. teased an upcoming product update.",
+    { id: "dani:org:1", companyHandle: "@saltmarshgrowth", at: at(70), kind: "teaser", releaseId: null, evidenceId: "dani:org:1:proof" },
+    "Saltmarsh Growth teased an upcoming product update.",
   );
   addPeer(raw, {
     id: "dani:peer:1",
     authorId: "demo_peer_6",
     authorRole: "Lifecycle marketer",
-    company: "Demo Funnel Co.",
+    company: "Wrenfield Funnel",
     at: at(36),
     postId: "dani:post:35",
     comment: "Leading with one runnable example instead of a feature list is a clear test. How long was the holdout?",
@@ -538,6 +542,7 @@ export function buildSamples(): RawCandidate[] {
 function support(
   id: string,
   name: string,
+  handle: string,
   role: Role,
   topics: string[],
   counts: [streak: number, releases: number, activeDays: number],
@@ -549,6 +554,7 @@ function support(
   return {
     id,
     name,
+    handle,
     role,
     topics,
     streak: counts[0],
@@ -565,24 +571,24 @@ function support(
 }
 
 const SUPPORT: Scenario[] = [
-  support("ines", "Ines", "eng", ["local-first", "mobile", "sync"], [110, 2, 150], "Offline Notes Engine",
+  support("ines", "Ines", "@ines_offline", "eng", ["local-first", "mobile", "sync"], [110, 2, 150], "Offline Notes Engine",
     ["notes engine merging edits from two phones offline", "conflict view for a note edited on both devices", "sync resumes after airplane mode", "attachment sync with partial uploads"],
     ["Work update on Offline Notes Engine: compaction pass", "Measured sync payload size after compaction", "Wrote the merge rules doc"],
     [["Offline Notes Engine", 95, "Offline Notes Engine v1.0.0 release. Ines is the documented owner."],
       ["note-merge", 130, "note-merge v0.2.0 release: text merge rules for offline notes. Ines is the documented owner."]]),
-  support("ren", "Ren", "eng", ["observability", "devtools", "distributed systems"], [20, 2, 140], "Trace Sampler",
+  support("ren", "Ren", "@ren_samples", "eng", ["observability", "devtools", "distributed systems"], [20, 2, 140], "Trace Sampler",
     ["tail sampling keeps only slow traces", "sampler config reload without restart", "trace view for a fan-out request"],
     ["Work update on Trace Sampler: cut memory per span", "Added a sampling budget per service", "Wrote the sampler tuning guide"],
     [["Trace Sampler", 70, "Trace Sampler v1.0.0 release. Ren is the documented owner."],
       ["span-budget", 115, "span-budget v0.1.0 release. Ren is the documented owner."],
       ["trace-diff", 160, "trace-diff (repository): compares two traces of the same request. Ren is the documented owner."]]),
-  support("tomas", "Tomas", "eng", ["databases", "distributed systems", "storage"], [8, 3, 90], "Log-structured KV Store",
+  support("tomas", "Tomas", "@tomas_compacts", "eng", ["databases", "distributed systems", "storage"], [8, 3, 90], "Log-structured KV Store",
     ["compaction running while writes continue", "crash recovery replays the write-ahead log", "range scans over the merged levels"],
     ["Work update on the KV store: bloom filter per level", "Benchmarked write amplification", "Fixed a recovery edge case in tests"],
     [["Log-structured KV Store", 40, "Log-structured KV Store v0.5.0 release. Tomas is the documented owner."],
       ["wal-check", 90, "wal-check v1.0.0 release: validates write-ahead log files. Tomas is the documented owner."],
       ["kv-bench", 140, "kv-bench v0.2.0 release: repeatable storage benchmarks. Tomas is the documented owner."]]),
-  support("yara", "Yara", "gtm", ["developer tools", "community", "content"], [60, 2, 160], "Docs Content Program",
+  support("yara", "Yara", "@yara_writes", "gtm", ["developer tools", "community", "content"], [60, 2, 160], "Docs Content Program",
     ["tutorial series outline for a sync tool", "first video in the build-along series", "community Q&A thread format"],
     ["Work update on Docs Content Program: edited tutorial three", "Planned the next community call", "Reviewed search terms that lead to the docs"],
     [["Docs Content Program", 50, "Docs Content Program launch page. Yara is the documented owner."],
@@ -623,7 +629,7 @@ function shell(id: string): RawCandidate {
   return {
     id,
     name: "Edge " + id,
-    handle: "@demo_" + id,
+    handle: "@" + id,
     role: "eng",
     mode: "synthetic",
     socials: { x: null, github: null, site: null },
@@ -708,21 +714,21 @@ export function buildEdgeCases(): EdgeCase[] {
 
   const bounds = shell("edge_company_bounds");
   bounds.employmentKnown = true;
-  bounds.employment = { handle: "@demo_bounds_co", from: at(10), until: at(50), complete: true };
+  bounds.employment = { handle: "@mossbanklabs", from: at(10), until: at(50), complete: true };
   addCompanyPost(
     bounds,
-    { id: "edge_company_bounds:org:before", companyHandle: "@demo_bounds_co", at: at(5), kind: "release", releaseId: "bounds:release:0", evidenceId: "edge_company_bounds:org:before:proof" },
-    "Demo Bounds Co. release before the recorded tenure.",
+    { id: "edge_company_bounds:org:before", companyHandle: "@mossbanklabs", at: at(5), kind: "release", releaseId: "bounds:release:0", evidenceId: "edge_company_bounds:org:before:proof" },
+    "Mossbank Labs release before the recorded tenure.",
   );
   addCompanyPost(
     bounds,
-    { id: "edge_company_bounds:org:end", companyHandle: "@demo_bounds_co", at: at(50), kind: "release", releaseId: "bounds:release:1", evidenceId: "edge_company_bounds:org:end:proof" },
-    "Demo Bounds Co. release exactly at the tenure end.",
+    { id: "edge_company_bounds:org:end", companyHandle: "@mossbanklabs", at: at(50), kind: "release", releaseId: "bounds:release:1", evidenceId: "edge_company_bounds:org:end:proof" },
+    "Mossbank Labs release exactly at the tenure end.",
   );
   addCompanyPost(
     bounds,
-    { id: "edge_company_bounds:org:teaser", companyHandle: "@demo_bounds_co", at: at(20), kind: "teaser", releaseId: null, evidenceId: "edge_company_bounds:org:teaser:proof" },
-    "Demo Bounds Co. teaser during tenure.",
+    { id: "edge_company_bounds:org:teaser", companyHandle: "@mossbanklabs", at: at(20), kind: "teaser", releaseId: null, evidenceId: "edge_company_bounds:org:teaser:proof" },
+    "Mossbank Labs teaser during tenure.",
   );
   addCompanyPost(
     bounds,

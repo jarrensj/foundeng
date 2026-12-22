@@ -26,6 +26,7 @@ const noSocials = { x: null, github: null, site: null };
  * Build one illustrative preview row.
  * @param id stable candidate ID
  * @param name fictional display name
+ * @param handle display handle
  * @param role candidate role
  * @param sig illustrative signal values
  * @param topics work topics for intent matching
@@ -37,6 +38,7 @@ const noSocials = { x: null, github: null, site: null };
 function row(
   id: string,
   name: string,
+  handle: string,
   role: Role,
   sig: Signals,
   topics: string[],
@@ -62,7 +64,7 @@ function row(
   return {
     id,
     name,
-    handle: "@demo_" + id,
+    handle,
     role,
     mode: "synthetic",
     pfp: null,
@@ -125,6 +127,7 @@ export const PREVIEW: Prepared[] = [
   row(
     "kai",
     "Kai",
+    "@kai_ships",
     "eng",
     { resilience: 40, launches: 100, online: 90, ownership: 100 },
     ["local-first", "devtools", "distributed systems"],
@@ -135,6 +138,7 @@ export const PREVIEW: Prepared[] = [
   row(
     "mara",
     "Mara",
+    "@mara_traces",
     "eng",
     { resilience: 100, launches: 25, online: 94, ownership: 75 },
     ["local-first", "devtools", "distributed systems"],
@@ -145,6 +149,7 @@ export const PREVIEW: Prepared[] = [
   row(
     "dani",
     "Dani",
+    "@dani_grows",
     "gtm",
     { resilience: 20, launches: 100, online: 60, ownership: 100 },
     ["growth", "developer tools", "campaigns"],
