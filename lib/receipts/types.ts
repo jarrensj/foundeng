@@ -219,14 +219,19 @@ export interface Candidate extends Prepared {
   score: number | null;
   overlap: string[];
 }
+export interface LiveMeta {
+  status: "ok" | "unavailable" | "timeout" | "failed" | "off";
+  count: number;
+}
 export interface MatchMeta {
   schemaVersion: "1";
   requestedMode: Mode;
-  dataMode: Mode;
-  stage: "preview" | "prepared" | "live";
+  dataMode: Mode | "mixed";
+  stage: "preview" | "prepared" | "live" | "mixed";
   dataVersion: string;
   intentStatus: "none" | "matched" | "unrecognized" | "no_match" | "live";
   message?: string;
+  live?: LiveMeta;
 }
 export interface MatchResponse {
   candidates: Candidate[];
