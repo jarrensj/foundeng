@@ -7,6 +7,7 @@ import {
   executeMatch,
   LIVE_TOKEN_HEADER,
   MatchError,
+  mixedEnabled,
   parseRequest,
 } from "@/lib/receipts/match";
 import type { MatchErrorCode } from "@/lib/receipts/match";
@@ -51,8 +52,11 @@ export async function POST(request: Request): Promise<Response> {
     return errorResponse("INVALID_REQUEST");
   }
   try {
+    const req = parseRequest(input);
     const liveToken = request.headers.get(LIVE_TOKEN_HEADER);
-    return Response.json(await executeMatch(parseRequest(input), { liveToken }));
+    return Response.json(
+      await executeMatch(req, { liveToken, mixed: mixedEnabled(req) }),
+    );
   } catch (e) {
     if (e instanceof MatchError) return errorResponse(e.code);
     console.error("match failed", e);

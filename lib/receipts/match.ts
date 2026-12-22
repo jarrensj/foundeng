@@ -10,6 +10,7 @@ import type {
   Candidate,
   Discover,
   ErrorResponse,
+  LiveMeta,
   MatchRequest,
   MatchResponse,
   Mode,
@@ -114,6 +115,8 @@ function optString(v: unknown, max: number): string {
   return v.trim();
 }
 
+const LIVE_ID_PREFIX = "live-";
+
 export interface SyntheticPool {
   items: Prepared[];
   stage: "preview" | "prepared";
@@ -142,6 +145,8 @@ export function loadSnapshot(snap: unknown): SyntheticPool {
       if (p.mode !== "synthetic")
         throw new Error("snapshot row " + String(p.id) + " is not synthetic");
       if (ids.has(p.id)) throw new Error("duplicate snapshot id " + p.id);
+      if (p.id.startsWith(LIVE_ID_PREFIX))
+        throw new Error("snapshot id " + p.id + " uses the live prefix");
       ids.add(p.id);
       validatePrepared(p);
     }
@@ -223,12 +228,15 @@ function prepareLive(raw: RawCandidate): Prepared | null {
 }
 
 /**
- * Caller context. The HTTP layer passes liveToken; discover replaces the live
- * provider and defaults to discoverLive.
+ * Caller context. The HTTP layer passes liveToken and mixed; discover replaces
+ * the live provider and defaults to discoverLive. mixed adds live rows to a
+ * synthetic search and is set only by the HTTP layer, so a page render never
+ * spends a live call.
  */
 export interface MatchOptions {
   liveToken?: string | null;
   discover?: Discover;
+  mixed?: boolean;
 }
 
 export const LIVE_TOKEN_HEADER = "x-receipts-live-token";
@@ -267,9 +275,93 @@ function guardLive(opts: MatchOptions): void {
   const expected = process.env.RECEIPTS_LIVE_TOKEN;
   if (expected && !sameSecret(opts.liveToken ?? "", expected))
     fail("LIVE_UNAVAILABLE", "Live discovery is not authorized");
+  spendLiveCall();
+}
+
+/**
+ * Spend one call from the per-process RECEIPTS_LIVE_MAX budget.
+ * @throws MatchError with LIVE_UNAVAILABLE when the budget is spent
+ */
+function spendLiveCall(): void {
   if (liveCalls >= liveMax())
     fail("LIVE_UNAVAILABLE", "Live discovery budget is spent");
   liveCalls += 1;
+}
+
+/**
+ * Check whether a request has search text for live discovery.
+ * @param req validated request
+ * @returns true when intent or interests are non-empty
+ */
+function hasQuery(req: MatchRequest): boolean {
+  return req.intent !== "" || req.interests.length > 0;
+}
+
+/**
+ * Decide whether the HTTP layer runs a synthetic search in mixed mode.
+ * Mixed mode is server-decided and needs no RECEIPTS_LIVE_TOKEN.
+ * @param req validated request
+ * @returns true when RECEIPTS_LIVE is "1", EXA_API_KEY is set, mode is
+ * synthetic and the request has an intent or interests
+ */
+export function mixedEnabled(req: MatchRequest): boolean {
+  return (
+    process.env.RECEIPTS_LIVE === "1" &&
+    Boolean(process.env.EXA_API_KEY) &&
+    req.mode === "synthetic" &&
+    hasQuery(req)
+  );
+}
+
+const LIVE_STATUS: Record<MatchErrorCode, LiveMeta["status"]> = {
+  INVALID_REQUEST: "failed",
+  LIVE_UNAVAILABLE: "unavailable",
+  LIVE_FAILED: "failed",
+  LIVE_TIMEOUT: "timeout",
+  INTERNAL_ERROR: "failed",
+};
+
+/**
+ * Fetch live rows for a mixed search. Spends one capped call, needs no token,
+ * and turns every live failure into a status.
+ * @param req validated synthetic request with search text
+ * @param opts caller context with the optional provider
+ * @returns validated live rows in provider order, with IDs that carry the
+ * live prefix, and the live status
+ */
+async function mixedLive(
+  req: MatchRequest,
+  opts: MatchOptions,
+): Promise<{ items: Prepared[]; status: LiveMeta["status"] }> {
+  if (!hasQuery(req)) return { items: [], status: "off" };
+  let raw: RawCandidate[];
+  try {
+    spendLiveCall();
+    raw = await discover(req, opts.discover ?? discoverLive);
+  } catch (e) {
+    if (e instanceof MatchError) return { items: [], status: LIVE_STATUS[e.code] };
+    throw e;
+  }
+  const items = raw
+    .filter((c) => c.mode === "live")
+    .map(prepareLive)
+    .filter((p): p is Prepared => p !== null)
+    .map((p) =>
+      p.id.startsWith(LIVE_ID_PREFIX) ? p : { ...p, id: LIVE_ID_PREFIX + p.id },
+    );
+  return { items, status: "ok" };
+}
+
+/**
+ * Write the live part of the mixed-mode message.
+ * @param live live status and row count
+ * @returns a short safe message, or "" when nothing needs saying
+ */
+function liveMessage(live: LiveMeta): string {
+  if (live.status === "off") return "";
+  if (live.status !== "ok")
+    return "Live search was unavailable for this request; showing simulated results only.";
+  return live.count ? "" : "Live search found no attributable work for this request.";
 }
 
 /**
@@ -311,9 +403,10 @@ async function executeLive(
 /**
  * Run one match request against the selected source.
  * @param req validated request
- * @param opts caller context; liveToken is checked in live mode
+ * @param opts caller context; liveToken is checked in live mode, and mixed
+ * adds live rows to a synthetic search without failing on live errors
  * @returns ranked candidates and response metadata
- * @throws MatchError with a LIVE_* code when live discovery fails
+ * @throws MatchError with a LIVE_* code when explicit live discovery fails
  */
 export async function executeMatch(
   req: MatchRequest,
@@ -322,21 +415,44 @@ export async function executeMatch(
   if (req.mode === "live") return executeLive(req, opts);
   const pool = syntheticPool();
   const { items, topics, status } = selectPrepared(pool.items, req);
+  const synthetic = items.map((p) => project(p, topics));
+  const syntheticMessage =
+    status === "unrecognized"
+      ? "No exact demo topic recognized; showing role pool."
+      : "";
+  if (!opts.mixed)
+    return {
+      candidates: rank(synthetic, req.weights),
+      meta: {
+        schemaVersion: "1",
+        requestedMode: req.mode,
+        dataMode: "synthetic",
+        stage: pool.stage,
+        dataVersion: pool.version,
+        intentStatus: status,
+        ...(syntheticMessage ? { message: syntheticMessage } : {}),
+      },
+    };
+  const found = await mixedLive(req, opts);
+  const live: LiveMeta = { status: found.status, count: found.items.length };
+  const mixed = live.count > 0;
+  const message = [syntheticMessage, liveMessage(live)].filter(Boolean).join(" ");
   return {
     candidates: rank(
-      items.map((p) => project(p, topics)),
+      [...synthetic, ...found.items.map((p) => project(p, topics))],
       req.weights,
     ),
     meta: {
       schemaVersion: "1",
       requestedMode: req.mode,
-      dataMode: "synthetic",
-      stage: pool.stage,
-      dataVersion: pool.version,
+      dataMode: mixed ? "mixed" : "synthetic",
+      stage: mixed ? "mixed" : pool.stage,
+      dataVersion: mixed
+        ? pool.version + "+live-" + new Date().toISOString()
+        : pool.version,
       intentStatus: status,
-      ...(status === "unrecognized"
-        ? { message: "No exact demo topic recognized; showing role pool." }
-        : {}),
+      ...(message ? { message } : {}),
+      live,
     },
   };
 }
