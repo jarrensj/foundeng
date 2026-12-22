@@ -1,3 +1,4 @@
+import { alertsConfig } from "@/lib/alerts/config";
 import { executeMatch } from "@/lib/receipts/match";
 import { PRESETS } from "@/lib/receipts/rank";
 import type { MatchResponse, Role, Weights } from "@/lib/receipts/types";
@@ -55,6 +56,7 @@ export default async function Home() {
         initialQuery={INITIAL_QUERY}
         initialWeights={weights}
         topics={{ eng: topicsOf(eng), gtm: topicsOf(gtm) }}
+        alertsEnabled={alertsConfig() !== null}
       />
     </main>
   );
