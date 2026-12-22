@@ -80,6 +80,34 @@ export const ERRORS: Record<ErrorKey, string> = {
   NETWORK: "Couldn't reach the match service. Check that the server is running.",
 };
 
+/** Messages for checking one pasted profile (POST /api/analyze). */
+export const ANALYZE_ERRORS: Record<ErrorKey, string> = {
+  INVALID_REQUEST: "Paste a public profile link or a full name, up to 300 characters.",
+  LIVE_UNAVAILABLE: "Profile checks aren't available on this server right now.",
+  LIVE_FAILED: "The profile check failed. Try again in a moment.",
+  LIVE_TIMEOUT: "The profile check took too long. Try again.",
+  INTERNAL_ERROR: "The profile check hit an error. Try again.",
+  NETWORK: "Couldn't reach the server. Check that it is running.",
+};
+
+export const ANALYZE_STATUS = {
+  // The API never fetches X. X's developer terms don't allow using its content to evaluate people.
+  x: "We don't read X profiles: X's terms don't allow using its posts to evaluate people. Paste their GitHub, personal site or full name instead.",
+  unsupported_source: "We don't read that site. Paste their GitHub, personal site or full name instead.",
+  not_found: "We couldn't find public work we can attribute to this person. Try their GitHub or personal site.",
+} as const;
+
+/**
+ * Whether a pasted profile is an X account: an x.com or twitter.com link, or an @handle.
+ * @param profile what the founder pasted
+ * @returns true when it should get the "we don't read X" hint instead of a request
+ */
+export function isXProfile(profile: string): boolean {
+  const t = profile.trim();
+  // A trailing dot ("x.com.") is the same host, so it counts too.
+  return /^@\w{1,15}$/.test(t) || /^(https?:\/\/)?((www|mobile)\.)?(x|twitter)\.com\.*(\/|$)/i.test(t);
+}
+
 /**
  * One-line description of how the result set was chosen.
  * @param meta response metadata

@@ -2,17 +2,20 @@ import { useEffect, useRef, useState } from "react";
 import { SIGNAL_KEYS } from "@/lib/receipts/types";
 import type { Candidate, EvidenceItem, PeerReply } from "@/lib/receipts/types";
 import { PEER_KINDS, SIGNALS, formatDate } from "./copy";
-import { Avatar, VerdictTag } from "./candidate-card";
+import { Avatar, ShortlistToggle, VerdictTag } from "./candidate-card";
 import { PeerPost } from "./peer-post";
 
 /** A section the drawer can open scrolled to. */
-export type DrawerSection = "peers";
+export type DrawerSection = "peers" | "evidence";
+const SECTION_IDS: Record<DrawerSection, string> = { peers: "peer-feedback", evidence: "evidence" };
 
 type Props = {
   candidate: Candidate | null;
   /** Open scrolled to this section instead of the top. */
   section?: DrawerSection;
+  isShortlisted: (id: string) => boolean;
   onClose: () => void;
+  onToggleShortlist: (id: string) => void;
 };
 
 const DRAWER_MS = 220;
@@ -22,7 +25,13 @@ function reducedMotion() {
 }
 
 /** Right-hand drawer with everything behind one candidate's score. */
-export function CandidateDrawer({ candidate, section, onClose }: Props) {
+export function CandidateDrawer({
+  candidate,
+  section,
+  isShortlisted,
+  onClose,
+  onToggleShortlist,
+}: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   // Keep the last candidate mounted until the exit slide finishes, so the panel
   // doesn't empty out while it is still travelling off-screen.
@@ -38,7 +47,7 @@ export function CandidateDrawer({ candidate, section, onClose }: Props) {
     if (candidate && !dialog.open) {
       dialog.showModal();
       // Runs here, after showModal, because the dialog is display: none until then.
-      if (section === "peers") dialog.querySelector("#peer-feedback")?.scrollIntoView({ block: "start" });
+      if (section) dialog.querySelector(`#${SECTION_IDS[section]}`)?.scrollIntoView({ block: "start" });
     }
     if (!candidate && dialog.open) dialog.close();
     document.documentElement.style.overflow = shown ? "hidden" : "";
@@ -74,14 +83,26 @@ export function CandidateDrawer({ candidate, section, onClose }: Props) {
         <Body
           key={shown.id}
           c={shown}
+          shortlisted={isShortlisted(shown.id)}
           onClose={() => ref.current?.close()}
+          onToggleShortlist={() => onToggleShortlist(shown.id)}
         />
       )}
     </dialog>
   );
 }
 
-function Body({ c, onClose }: { c: Candidate; onClose: () => void }) {
+function Body({
+  c,
+  shortlisted,
+  onClose,
+  onToggleShortlist,
+}: {
+  c: Candidate;
+  shortlisted: boolean;
+  onClose: () => void;
+  onToggleShortlist: () => void;
+}) {
   const cited = citedEvidence(c);
   const socials = (
     [
@@ -94,7 +115,7 @@ function Body({ c, onClose }: { c: Candidate; onClose: () => void }) {
   return (
     <div className="flex h-full flex-col">
       <header className="flex items-start gap-4 border-b border-zinc-200 bg-white px-6 py-5 dark:border-zinc-800 dark:bg-zinc-950">
-        <Avatar name={c.name} pfp={c.pfp} size="lg" />
+        <Avatar seed={c.id} pfp={c.pfp} size="lg" />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <h2 id="drawer-title" className="text-lg font-semibold">
@@ -104,6 +125,7 @@ function Body({ c, onClose }: { c: Candidate; onClose: () => void }) {
           <p className="text-sm text-zinc-500">{c.handle}</p>
           <p className="mt-1 text-sm text-zinc-700 dark:text-zinc-300">{c.headline}</p>
         </div>
+        <ShortlistToggle name={c.name} pressed={shortlisted} onToggle={onToggleShortlist} />
         <div className="text-right">
           <p className="text-3xl leading-tight font-semibold tabular-nums">{c.score ?? "–"}</p>
           <p className="text-[11px] text-zinc-500">
@@ -223,7 +245,7 @@ function Body({ c, onClose }: { c: Candidate; onClose: () => void }) {
           </Section>
         )}
 
-        <Section title={`Evidence (${cited.length || Math.min(Object.keys(c.evidence).length, 6)})`}>
+        <Section id="evidence" title={`Evidence (${cited.length || Math.min(Object.keys(c.evidence).length, 6)})`}>
           <EvidenceList c={c} cited={cited} />
         </Section>
 

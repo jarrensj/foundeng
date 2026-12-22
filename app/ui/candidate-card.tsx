@@ -5,21 +5,31 @@ import { useState } from "react";
 import type { DrawerSection } from "./candidate-drawer";
 import { SIGNALS, VERDICTS } from "./copy";
 import { useTweenedNumber } from "./motion";
+import { PixelAvatar } from "./pixel-avatar";
 
 type Props = {
   candidate: Candidate;
-  position: number;
+  /** Rank in the results list. Leave out for a card shown on its own, like a checked profile. */
+  position?: number;
+  shortlisted?: boolean;
   /** Opens the drawer; "peers" opens it scrolled to the peer replies. */
   onOpen: (section?: DrawerSection) => void;
+  onToggleShortlist?: () => void;
 };
 
-export function CandidateCard({ candidate: c, position, onOpen }: Props) {
+export function CandidateCard({
+  candidate: c,
+  position,
+  shortlisted,
+  onOpen,
+  onToggleShortlist,
+}: Props) {
   // Same normalisation as the backend, so "local first" highlights a "local-first" chip.
   const shared = new Set(c.overlap.map(norm));
   return (
     <article className="group relative rounded-xl border border-zinc-200 bg-white p-5 transition hover:border-zinc-400 hover:shadow-sm has-[h3_button:focus-visible]:outline-2 has-[h3_button:focus-visible]:outline-offset-2 has-[h3_button:focus-visible]:outline-zinc-900 dark:border-zinc-800 dark:bg-zinc-950 dark:hover:border-zinc-600 dark:has-[h3_button:focus-visible]:outline-zinc-100">
       <div className="flex items-start gap-4">
-        <Avatar name={c.name} pfp={c.pfp} />
+        <Avatar seed={c.id} pfp={c.pfp} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <h3 className="font-semibold">
@@ -37,6 +47,10 @@ export function CandidateCard({ candidate: c, position, onOpen }: Props) {
           </div>
           <p className="mt-0.5 text-sm text-zinc-600 dark:text-zinc-400">{c.headline}</p>
         </div>
+        {/* Sits above the card overlay so starring does not open the drawer. */}
+        {onToggleShortlist && (
+          <ShortlistToggle name={c.name} pressed={shortlisted ?? false} onToggle={onToggleShortlist} />
+        )}
         <Score score={c.score} position={position} />
       </div>
 
@@ -95,7 +109,7 @@ function peerSummary(n: number, praise: number) {
   return parts.join(" · ");
 }
 
-function SignalBars({ sig, coverage, position }: { sig: Signals; coverage: Coverage; position: number }) {
+function SignalBars({ sig, coverage, position = 1 }: { sig: Signals; coverage: Coverage; position?: number }) {
   // Bars fill in top card first. Fixed at mount so re-ranking doesn't change a finished delay.
   const [stagger] = useState(() => (position - 1) * 60);
   return (
@@ -130,12 +144,12 @@ function SignalBars({ sig, coverage, position }: { sig: Signals; coverage: Cover
   );
 }
 
-function Score({ score, position }: { score: number | null; position: number }) {
+function Score({ score, position }: { score: number | null; position?: number }) {
   // Counts to the new score when a weight change moves it.
   const shown = useTweenedNumber(score ?? 0);
   return (
     <div className="shrink-0 text-right">
-      <p className="text-xs text-zinc-500 tabular-nums">#{position}</p>
+      {position !== undefined && <p className="text-xs text-zinc-500 tabular-nums">#{position}</p>}
       <p className="text-3xl leading-tight font-semibold tracking-tight tabular-nums">{score === null ? "–" : shown}</p>
       <p className="text-[11px] text-zinc-500">
         {score === null ? "no measured evidence" : "match score"}
@@ -144,36 +158,29 @@ function Score({ score, position }: { score: number | null; position: number }) 
   );
 }
 
+/**
+ * Their photo when there is one, otherwise a pixel avatar generated from their id.
+ * A photo that fails to load falls back to the pixel avatar too.
+ */
 export function Avatar({
-  name,
+  seed,
   pfp,
   size = "md",
 }: {
-  name: string;
+  /** A stable id for the person, so they keep the same avatar everywhere. */
+  seed: string;
   pfp: string | null;
   size?: "md" | "lg";
 }) {
-  const box = size === "lg" ? "size-12 text-base" : "size-10 text-sm";
-  if (pfp)
+  const [failed, setFailed] = useState<string | null>(null);
+  const box = size === "lg" ? "size-12" : "size-10";
+  if (pfp && failed !== pfp)
     return (
       // Avatars come from arbitrary hosts, so next/image remote patterns don't fit.
       // eslint-disable-next-line @next/next/no-img-element
-      <img src={pfp} alt="" className={`${box} shrink-0 rounded-full object-cover`} />
+      <img src={pfp} alt="" onError={() => setFailed(pfp)} className={`${box} shrink-0 rounded-full object-cover`} />
     );
-  const initials = name
-    .split(/\s+/)
-    .map((p) => p[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
-  return (
-    <span
-      aria-hidden
-      className={`${box} flex shrink-0 items-center justify-center rounded-full bg-zinc-100 font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300`}
-    >
-      {initials}
-    </span>
-  );
+  return <PixelAvatar seed={seed} className={box} />;
 }
 
 export function VerdictTag({ verdict }: { verdict: Candidate["company"]["verdict"] }) {
@@ -182,5 +189,50 @@ export function VerdictTag({ verdict }: { verdict: Candidate["company"]["verdict
     <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${v.className}`}>
       {v.label}
     </span>
+  );
+}
+
+const STAR_PATH =
+  "M12 2.6 14.7 8.7l6.6.6-5 4.4 1.5 6.5L12 16.8 6.2 20.2l1.5-6.5-5-4.4 6.6-.6L12 2.6Z";
+
+/** Accessible star toggle used on the card and in the drawer header. */
+export function ShortlistToggle({
+  name,
+  pressed,
+  onToggle,
+}: {
+  name: string;
+  pressed: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={pressed}
+      aria-label={pressed ? `Remove ${name} from shortlist` : `Shortlist ${name}`}
+      onClick={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        onToggle();
+      }}
+      onPointerDown={(e) => e.stopPropagation()}
+      className="shortlist-toggle relative z-10 -mt-0.5 inline-flex size-10 items-center justify-center rounded-md text-zinc-400 transition-[color,background-color,transform] duration-150 hover:bg-zinc-100 hover:text-zinc-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 aria-pressed:text-zinc-900 motion-reduce:transition-none motion-reduce:active:scale-100 dark:hover:bg-zinc-800 dark:hover:text-zinc-200 dark:focus-visible:outline-zinc-100 dark:aria-pressed:text-zinc-50"
+    >
+      <svg viewBox="0 0 24 24" className="shortlist-star size-5" aria-hidden>
+        <path
+          className="shortlist-star-outline"
+          d={STAR_PATH}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinejoin="round"
+        />
+        <path
+          className="shortlist-star-fill motion-reduce:animate-none motion-reduce:transition-none"
+          d={STAR_PATH}
+          fill="currentColor"
+        />
+      </svg>
+    </button>
   );
 }

@@ -1,5 +1,6 @@
 import type { EvidenceItem, PeerReply } from "@/lib/receipts/types";
 import { PEER_KINDS, formatDate } from "./copy";
+import { PixelAvatar } from "./pixel-avatar";
 
 type Props = {
   reply: PeerReply;
@@ -16,12 +17,8 @@ export function PeerPost({ reply: r, proof }: Props) {
   return (
     <article className="rounded-lg border border-zinc-200 p-3 dark:border-zinc-800">
       <header className="flex items-start gap-2.5">
-        <span
-          aria-hidden
-          className="flex size-8 shrink-0 items-center justify-center rounded-full bg-zinc-100 text-xs font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300"
-        >
-          {r.who.trim().charAt(0).toUpperCase()}
-        </span>
+        {/* Seeded by name, so one person replying twice keeps one avatar. */}
+        <PixelAvatar seed={`${r.who.trim().toLowerCase()}|${r.co ?? ""}`} className="size-8" />
         <div className="min-w-0 flex-1">
           <p className="text-sm leading-5 font-medium">{r.who}</p>
           {r.co && <p className="text-xs text-zinc-500">{r.co}</p>}
