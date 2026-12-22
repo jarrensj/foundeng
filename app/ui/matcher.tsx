@@ -120,6 +120,8 @@ export default function Matcher({ initial, initialQuery, initialWeights, topics 
   async function analyze(profile: string) {
     const id = ++analyzeSeq.current;
     if (isXProfile(profile)) {
+      // TODO(backend): for an X handle, try the GitHub account with the same name and use it only if
+      // its profile links back to that X account (GitHub's social_accounts). That reads GitHub, never X.
       setAnalysis({ state: "x", profile });
       return;
     }
