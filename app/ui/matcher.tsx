@@ -45,9 +45,10 @@ export default function Matcher({ initial, initialQuery, initialWeights, topics 
       const res = await fetch("/api/match", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        // TODO: add a Simulated / Live toggle and send `mode: "live"` once POST /api/match
-        // serves live results. It answers 503 LIVE_UNAVAILABLE today, so the UI leaves mode
-        // unset and gets the API default, simulated data.
+        // TODO: add a Simulated / Live toggle that sends `mode: "live"` with the demo token in
+        // the `x-receipts-live-token` header (LIVE_TOKEN_HEADER). Without the token, and without
+        // RECEIPTS_LIVE=1 and EXA_API_KEY on the server, live mode answers 503 LIVE_UNAVAILABLE,
+        // so for now the UI leaves mode unset and gets the API default, simulated data.
         body: JSON.stringify({ ...sent, weights }),
       });
       const data: unknown = await res.json().catch(() => null);
@@ -90,8 +91,8 @@ export default function Matcher({ initial, initialQuery, initialWeights, topics 
         <div className="mt-4 space-y-3" aria-live="polite">
           {simulated && (
             <Notice tone="violet">
-              <strong className="font-medium">Simulated data.</strong> Everyone below is fictional, and their
-              scores are illustrative.
+              <strong className="font-medium">Simulated data.</strong> Everyone below is fictional, and so is
+              the work their scores come from.
             </Notice>
           )}
           {error && <Notice tone="red">{ERRORS[error]}</Notice>}
