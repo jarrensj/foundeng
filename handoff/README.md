@@ -10,4 +10,5 @@ Data rules the UI must show:
 - `meta.stage` = `preview` | `prepared` | `live`. Preview and prepared rows are fictional: label them "Simulated".
 - `score` can be `null` (no measured evidence). `url` and dates can be `null`. `company.verdict` can be `UNKNOWN`.
 - `dm` is a draft. Never send it automatically.
+- `vouches.praise` (max 3) lists generic praise replies from outside peers, one per author, never someone already in `vouches.replies`. It is not an endorsement and is not verified. It never affects the score, the badges or `vouches.n`.
 - Errors: `400 INVALID_REQUEST`, `503 LIVE_UNAVAILABLE`, `502 LIVE_FAILED`, `504 LIVE_TIMEOUT`, shape `{ "error": { "code", "message" } }`.

@@ -10,6 +10,7 @@ import type {
   Coverage,
   EvidenceItem,
   Id,
+  PeerReply,
   Prepared,
   Provenance,
   RawCandidate,
@@ -265,33 +266,61 @@ function companyCheck(
 
 /**
  * Count qualifying peer replies by distinct author, then keep at most two.
+ * Generic replies become praise: at most three, one per author, never an
+ * author who already has a counted reply. Praise never changes the count.
  * @param raw raw candidate
  * @param postById eligible candidate posts
  * @param has source-ID existence check
+ * @param live true for retrieved rows, which carry no praise
  * @returns vouches and every counted peer comment
  */
 function peerVouches(
   raw: RawCandidate,
   postById: Map<Id, RawPost>,
   has: (id: Id) => boolean,
+  live: boolean,
 ): { vouches: Vouches; counted: RawPeer[] } {
   const self = new Set([raw.id, raw.handle, raw.handle.replace(/^@/, "")]);
   const firstByAuthor = new Map<Id, RawPeer>();
+  const praiseByAuthor = new Map<Id, RawPeer>();
   const counted: RawPeer[] = [];
   for (const pe of uniqueById(raw.peers).slice().sort(byTime)) {
     if (
       !postById.has(pe.postId) ||
       self.has(pe.authorId) ||
       pe.coworker ||
-      (pe.kind !== "substantive_question" && pe.kind !== "specific_feedback") ||
       !has(pe.evidenceId) ||
       !validTime(pe.at)
     )
+      continue;
+    if (pe.kind === "generic") {
+      if (!praiseByAuthor.has(pe.authorId)) praiseByAuthor.set(pe.authorId, pe);
+      continue;
+    }
+    if (pe.kind !== "substantive_question" && pe.kind !== "specific_feedback")
       continue;
     counted.push(pe);
     if (!firstByAuthor.has(pe.authorId)) firstByAuthor.set(pe.authorId, pe);
   }
   const firsts = [...firstByAuthor.values()];
+  const reply = (pe: RawPeer, kind: PeerReply["kind"]): PeerReply => {
+    const post = postById.get(pe.postId) as RawPost;
+    return {
+      id: pe.id,
+      who: pe.authorRole,
+      co: pe.company,
+      on: clip(post.text, 90),
+      text: pe.comment,
+      kind,
+      evidenceIds: [pe.evidenceId, post.evidenceId],
+    };
+  };
+  const praise = live
+    ? []
+    : [...praiseByAuthor.values()]
+        .filter((pe) => !firstByAuthor.has(pe.authorId))
+        .slice(0, 3)
+        .map((pe) => reply(pe, "praise"));
   return {
     counted,
     vouches: {
@@ -301,18 +330,10 @@ function peerVouches(
           firsts.map((p) => p.company).filter((c): c is string => c !== null),
         ),
       ],
-      replies: firsts.slice(0, 2).map((pe) => {
-        const post = postById.get(pe.postId) as RawPost;
-        return {
-          id: pe.id,
-          who: pe.authorRole,
-          co: pe.company,
-          on: clip(post.text, 90),
-          text: pe.comment,
-          kind: pe.kind as "substantive_question" | "specific_feedback",
-          evidenceIds: [pe.evidenceId, post.evidenceId],
-        };
-      }),
+      replies: firsts
+        .slice(0, 2)
+        .map((pe) => reply(pe, pe.kind as "substantive_question" | "specific_feedback")),
+      praise,
     },
   };
 }
@@ -461,7 +482,7 @@ export function extract(raw: RawCandidate): ReceiptCore {
 
   const company = companyCheck(raw, has, evidence, provenance);
   const postById = new Map(posts.map((p) => [p.id, p]));
-  const { vouches, counted } = peerVouches(raw, postById, has);
+  const { vouches, counted } = peerVouches(raw, postById, has, live);
 
   const repliesPerPost = new Map<Id, number>();
   for (const pe of counted)
@@ -700,6 +721,9 @@ export function validatePrepared(p: Prepared): void {
   if (v.replies.length > 2 || v.replies.length > v.n)
     bad(id, "vouches replies exceed limit or count");
   for (const r of v.replies) refs(r.evidenceIds, "vouch " + r.id);
+  if (!Array.isArray(v.praise) || v.praise.length > 3)
+    bad(id, "vouches praise missing or over limit");
+  for (const r of v.praise) refs(r.evidenceIds, "praise " + r.id);
 
   if (!Array.isArray(p.tweets) || p.tweets.length > 2) bad(id, "bad tweets");
   for (const t of p.tweets)
