@@ -58,7 +58,11 @@ export function CandidateCard({ candidate: c, position, simulated, onOpen }: Pro
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-3 text-xs text-zinc-500 dark:border-zinc-800/70">
         <div className="flex flex-wrap items-center gap-2">
           <VerdictTag verdict={c.company.verdict} />
-          <span>{c.vouches.n === 1 ? "1 vouch" : `${c.vouches.n} vouches`}</span>
+          <span>
+            {c.vouches.n === 0
+              ? "No peer replies"
+              : `${c.vouches.n} ${c.vouches.n === 1 ? "peer" : "peers"} replied`}
+          </span>
         </div>
         <span
           aria-hidden

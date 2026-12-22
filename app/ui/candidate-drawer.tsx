@@ -165,9 +165,17 @@ function Body({ c, simulated, onClose }: { c: Candidate; simulated: boolean; onC
           {c.github && <p className="mt-3 text-xs text-zinc-500">GitHub: {c.github}</p>}
         </Section>
 
-        <Section title={`Vouches (${c.vouches.n})`}>
+        <Section title={`Peer feedback (${c.vouches.n} ${c.vouches.n === 1 ? "person" : "people"})`}>
+          <p className="mb-2 text-xs text-zinc-500">
+            Replies from outside peers on their posts. This is not an endorsement.
+            {c.vouches.replies.length > 0 &&
+              c.vouches.n > c.vouches.replies.length &&
+              ` Showing ${c.vouches.replies.length}.`}
+          </p>
           {c.vouches.replies.length === 0 ? (
-            <Empty>No outside peers have engaged with their work yet.</Empty>
+            <Empty>
+              {c.vouches.n === 0 ? "No outside peers have replied to their work yet." : "No replies to show."}
+            </Empty>
           ) : (
             <ul className="space-y-3">
               {c.vouches.replies.map((r) => (
@@ -191,8 +199,8 @@ function Body({ c, simulated, onClose }: { c: Candidate; simulated: boolean; onC
                   <p>{t.text}</p>
                   <p className="mt-0.5 text-xs text-zinc-500">
                     {formatDate(t.date)}
-                    {t.likes && ` · ${t.likes} likes`}
-                    {t.rts && ` · ${t.rts} reposts`}
+                    {t.likes && ` · ${t.likes} ${t.likes === "1" ? "like" : "likes"}`}
+                    {t.rts && ` · ${t.rts} ${t.rts === "1" ? "repost" : "reposts"}`}
                     {t.url && (
                       <>
                         {" · "}
