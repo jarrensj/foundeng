@@ -21,6 +21,16 @@
       width: 0;
     }
   }
+
+  /* Extra evidence rows ease in when the list expands. */
+  --animate-evidence-in: evidence-in 280ms cubic-bezier(0.2, 0, 0, 1) backwards;
+
+  @keyframes evidence-in {
+    from {
+      opacity: 0;
+      transform: translateY(-8px);
+    }
+  }
 }
 
 @media (prefers-color-scheme: dark) {
@@ -33,4 +43,52 @@
 body {
   background: var(--background);
   color: var(--foreground);
+}
+
+/* Right-hand candidate drawer: slide in from the edge and fade the backdrop. */
+.candidate-drawer {
+  transform: translateX(0);
+  transition:
+    transform 220ms cubic-bezier(0.2, 0, 0, 1),
+    overlay 220ms cubic-bezier(0.2, 0, 0, 1) allow-discrete,
+    display 220ms cubic-bezier(0.2, 0, 0, 1) allow-discrete;
+}
+
+.candidate-drawer::backdrop {
+  opacity: 1;
+  transition:
+    opacity 220ms cubic-bezier(0.2, 0, 0, 1),
+    overlay 220ms cubic-bezier(0.2, 0, 0, 1) allow-discrete,
+    display 220ms cubic-bezier(0.2, 0, 0, 1) allow-discrete;
+}
+
+@starting-style {
+  .candidate-drawer[open] {
+    transform: translateX(100%);
+  }
+
+  .candidate-drawer[open]::backdrop {
+    opacity: 0;
+  }
+}
+
+.candidate-drawer:not([open]) {
+  transform: translateX(100%);
+}
+
+.candidate-drawer:not([open])::backdrop {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .candidate-drawer,
+  .candidate-drawer::backdrop {
+    transition: none;
+  }
+
+  .candidate-drawer,
+  .candidate-drawer:not([open]),
+  .candidate-drawer[open] {
+    transform: none;
+  }
 }
