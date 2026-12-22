@@ -70,7 +70,13 @@ export function rank(candidates: Candidate[], weights: Weights): Candidate[] {
     .map((x) => x.c);
 }
 
-const norm = (s: string) => s.toLowerCase().replace(/[-_]+/g, " ").trim();
+/**
+ * Normalise a topic for comparison: lowercase, with `-` and `_` read as spaces.
+ * @param s topic text
+ * @returns the comparable form of the topic
+ */
+export const norm = (s: string) =>
+  s.toLowerCase().replace(/[-_]+/g, " ").trim();
 
 /**
  * Requested topics that the candidate also has, compared case- and dash-insensitively.
