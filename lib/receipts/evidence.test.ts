@@ -6,7 +6,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { extract, longestRun, validatePrepared } from "./evidence";
+import { clip, extract, longestRun, validatePrepared } from "./evidence";
 import { template } from "./copy";
 import { SIGNAL_KEYS } from "./types";
 import { buildEdgeCases, buildExtendedSamples, buildSamples } from "./synthetic";
@@ -242,9 +242,113 @@ test("peer: excludes self/coworker/generic/unrelated, dedupes author, counts bef
   assert.equal(core.vouches.replies.length, 2);
   assert.deepEqual(core.vouches.replies.map((r) => r.id), ["p1", "p3"]);
   assert.deepEqual(core.vouches.companies.length, 3);
+  assert.deepEqual(core.vouches.praise.map((r) => [r.id, r.kind]), [["p7", "praise"]]);
   assert.ok(core.badges.includes("PEER FEEDBACK"));
   assert.equal(core.tweets[0].id, post);
   validatePrepared({ ...core, ...template(core) });
+});
+
+/**
+ * Build a generic peer reply on Mara's hero post with its proof source.
+ * @param raw candidate that receives the proof source
+ * @param id reply ID
+ * @param authorId reply author
+ * @param extra field overrides
+ * @returns the raw peer reply
+ */
+function praisePeer(raw: RawCandidate, id: string, authorId: string, extra: Partial<RawPeer> = {}): RawPeer {
+  const pe: RawPeer = {
+    id,
+    authorId,
+    authorRole: "Engineer",
+    company: "Co " + authorId,
+    at: at(187),
+    postId: "mara:post:186",
+    comment: "Praise " + id,
+    kind: "generic",
+    coworker: false,
+    evidenceId: id + ":proof",
+    ...extra,
+  };
+  raw.sources.push({ id: pe.evidenceId, source: "X", at: pe.at, excerpt: pe.comment, url: null });
+  return pe;
+}
+
+test("praise: eligible generic replies kept; coworker, self, duplicate, unrelated and unproven excluded", () => {
+  const raw = mara();
+  raw.peers = [
+    praisePeer(raw, "g1", "b1"),
+    praisePeer(raw, "g2", "b1"),
+    praisePeer(raw, "g3", "b2", { coworker: true }),
+    praisePeer(raw, "g4", "mara"),
+    praisePeer(raw, "g5", "b3", { postId: "not-a-post" }),
+    { ...praisePeer(raw, "g6", "b4"), evidenceId: "missing" },
+    praisePeer(raw, "g7", "b5", { at: at(186) }),
+  ];
+  const core = extract(raw);
+  assert.deepEqual(core.vouches.praise.map((r) => r.id), ["g7", "g1"]);
+  assert.deepEqual(core.vouches.praise[1], {
+    id: "g1",
+    who: "Engineer",
+    co: "Co b1",
+    on: clip(MARA_HERO, 90),
+    text: "Praise g1",
+    kind: "praise",
+    evidenceIds: ["g1:proof", "mara:post:186:source"],
+  });
+  assert.equal(core.vouches.n, 0);
+  assert.deepEqual(core.vouches.replies, []);
+  assert.ok(!core.badges.includes("PEER FEEDBACK"));
+  validatePrepared({ ...core, ...template(core) });
+});
+
+test("praise: an author with feedback appears only in replies", () => {
+  const raw = mara();
+  raw.peers = [
+    praisePeer(raw, "g1", "b1", { at: at(186) }),
+    praisePeer(raw, "f1", "b1", { kind: "specific_feedback" }),
+    praisePeer(raw, "g2", "b2"),
+  ];
+  const core = extract(raw);
+  assert.deepEqual(core.vouches.replies.map((r) => r.id), ["f1"]);
+  assert.deepEqual(core.vouches.praise.map((r) => r.id), ["g2"]);
+  assert.equal(core.vouches.n, 1);
+});
+
+test("praise: capped at 3 in date then id order", () => {
+  const raw = mara();
+  raw.peers = [
+    praisePeer(raw, "g5", "b5"),
+    praisePeer(raw, "g4", "b4"),
+    praisePeer(raw, "g3", "b3"),
+    praisePeer(raw, "g2", "b2", { at: at(186) }),
+    praisePeer(raw, "g1", "b1"),
+  ];
+  assert.deepEqual(extract(raw).vouches.praise.map((r) => r.id), ["g2", "g1", "g3"]);
+});
+
+test("praise: never changes n, badges, scores, coverage, details, timeline or tweets", () => {
+  for (const base of buildSamples()) {
+    const without = structuredClone(base);
+    without.peers = without.peers.filter((pe) => pe.kind !== "generic");
+    const a = extract(base);
+    const b = extract(without);
+    assert.ok(a.vouches.praise.length > 0, base.id);
+    assert.deepEqual(b.vouches.praise, [], base.id);
+    for (const key of ["sig", "coverage", "signalDetails", "signalRefs", "badges", "timeline", "tweets", "headline"] as const)
+      assert.deepEqual(a[key], b[key], base.id + " " + key);
+    assert.deepEqual({ ...a.vouches, praise: [] }, b.vouches, base.id);
+  }
+});
+
+test("praise: live rows carry no praise", () => {
+  const raw = mara();
+  raw.mode = "live";
+  raw.window = null;
+  for (const s of raw.sources) s.url = "https://example.com/" + encodeURIComponent(s.id);
+  raw.peers = [praisePeer(raw, "g1", "b1")];
+  raw.sources[raw.sources.length - 1].url = "https://example.com/g1";
+  assert.deepEqual(extract(raw).vouches.praise, []);
 });
 
 test("evidence: every ref resolves and aggregates chain to sources", () => {
@@ -301,6 +405,17 @@ test("validatePrepared throws on broken refs, score range, mixed modes, duplicat
   const dup = mara();
   dup.sources.push({ ...dup.sources[0] });
   assert.throws(() => extract(dup), /Duplicate source id/);
+  const praised = prepared(buildSamples().find((r) => r.id === "mara")!);
+  validatePrepared(praised);
+  const many = structuredClone(praised);
+  many.vouches.praise = [0, 1, 2, 3].map((i) => ({ ...praised.vouches.praise[0], id: "g" + i }));
+  assert.throws(() => validatePrepared(many), /praise missing or over limit/);
+  const ghost = structuredClone(praised);
+  ghost.vouches.praise[0].evidenceIds = ["ghost-praise"];
+  assert.throws(() => validatePrepared(ghost), /unresolved ref ghost-praise in praise/);
+  const absent = structuredClone(praised) as unknown as { vouches: Record<string, unknown> };
+  delete absent.vouches.praise;
+  assert.throws(() => validatePrepared(absent as unknown as Prepared), /praise missing/);
 });
 
 test("live: resilience/online unobserved, no missing-as-zero, urls kept, retrieved provenance", () => {

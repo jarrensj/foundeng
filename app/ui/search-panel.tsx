@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { norm } from "@/lib/receipts/rank";
 import type { Role } from "@/lib/receipts/types";
 import { ROLES } from "./copy";
@@ -7,18 +7,31 @@ import type { Query } from "./matcher";
 const MAX_INTENT = 500;
 const MAX_INTERESTS = 6;
 const MAX_INTEREST_LENGTH = 64;
+const ROLE_OPTIONS: { value: Role; label: string }[] = [
+  { value: "eng", label: ROLES.eng },
+  { value: "gtm", label: ROLES.gtm },
+];
 
 type Props = {
   query: Query;
   onQueryChange: (query: Query) => void;
   suggestions: string[];
   pending: boolean;
+  succeeded: boolean;
   dirty: boolean;
   onSubmit: () => void;
 };
 
 /** The fields that need a server round trip: role, what you're building, topics. */
-export function SearchPanel({ query, onQueryChange, suggestions, pending, dirty, onSubmit }: Props) {
+export function SearchPanel({
+  query,
+  onQueryChange,
+  suggestions,
+  pending,
+  succeeded,
+  dirty,
+  onSubmit,
+}: Props) {
   const intentId = useId();
   const set = (patch: Partial<Query>) => onQueryChange({ ...query, ...patch });
 
@@ -33,10 +46,7 @@ export function SearchPanel({ query, onQueryChange, suggestions, pending, dirty,
       <Segmented<Role>
         legend="Hiring for"
         value={query.role}
-        options={[
-          { value: "eng", label: ROLES.eng },
-          { value: "gtm", label: ROLES.gtm },
-        ]}
+        options={ROLE_OPTIONS}
         onChange={(role) => set({ role })}
       />
 
@@ -67,10 +77,28 @@ export function SearchPanel({ query, onQueryChange, suggestions, pending, dirty,
       <button
         type="submit"
         disabled={pending}
-        className="flex h-10 w-full items-center justify-center rounded-lg bg-zinc-900 px-4 text-sm font-medium text-white transition-colors hover:bg-zinc-700 disabled:cursor-wait disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
+        aria-busy={pending}
+        className="flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-zinc-900 px-4 text-sm font-medium text-white transition-colors hover:bg-zinc-700 disabled:cursor-wait disabled:opacity-60 motion-reduce:transition-none dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
       >
-        {pending ? "Searching…" : dirty ? "Update matches" : "Find matches"}
+        {pending ? (
+          <>
+            <Spinner />
+            Searching…
+          </>
+        ) : succeeded ? (
+          <>
+            <CheckIcon />
+            Updated
+          </>
+        ) : dirty ? (
+          "Update matches"
+        ) : (
+          "Find matches"
+        )}
       </button>
+      <span className="sr-only" aria-live="polite">
+        {pending ? "Searching" : succeeded ? "Matches updated" : ""}
+      </span>
     </form>
   );
 }
@@ -172,22 +200,117 @@ function Segmented<T extends string>({
   options: { value: T; label: string }[];
   onChange: (value: T) => void;
 }) {
+  const trayRef = useRef<HTMLDivElement>(null);
+  const [pill, setPill] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  const [animatePill, setAnimatePill] = useState(false);
+
+  useLayoutEffect(() => {
+    const tray = trayRef.current;
+    if (!tray) return;
+
+    const measure = () => {
+      const active = tray.querySelector<HTMLElement>('[aria-pressed="true"]');
+      if (!active) return;
+      const trayBox = tray.getBoundingClientRect();
+      const activeBox = active.getBoundingClientRect();
+      const next = {
+        x: activeBox.left - trayBox.left,
+        y: activeBox.top - trayBox.top,
+        w: activeBox.width,
+        h: activeBox.height,
+      };
+      setPill((prev) =>
+        prev && prev.x === next.x && prev.y === next.y && prev.w === next.w && prev.h === next.h
+          ? prev
+          : next,
+      );
+    };
+
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(tray);
+    tray.querySelectorAll("button").forEach((button) => observer.observe(button));
+    return () => observer.disconnect();
+  }, [value]);
+
+  useEffect(() => {
+    if (!pill || animatePill) return;
+    const frame = requestAnimationFrame(() => setAnimatePill(true));
+    return () => cancelAnimationFrame(frame);
+  }, [pill, animatePill]);
+
   return (
     <fieldset>
       <legend className="text-sm font-medium">{legend}</legend>
-      <div className="mt-1.5 grid auto-cols-fr grid-flow-col gap-1 rounded-lg bg-zinc-100 p-1 dark:bg-zinc-900">
+      <div
+        ref={trayRef}
+        className="relative mt-1.5 grid auto-cols-fr grid-flow-col gap-1 rounded-lg bg-zinc-100 p-1 dark:bg-zinc-900"
+      >
+        {pill && (
+          <span
+            aria-hidden
+            className={`pointer-events-none absolute top-0 left-0 rounded-md bg-white shadow-xs dark:bg-zinc-700 ${
+              animatePill
+                ? "transition-[transform,width,height] duration-300 ease-[cubic-bezier(0.22,1.2,0.36,1)] motion-reduce:transition-none"
+                : ""
+            }`}
+            style={{
+              width: pill.w,
+              height: pill.h,
+              transform: `translate(${pill.x}px, ${pill.y}px)`,
+            }}
+          />
+        )}
         {options.map((o) => (
           <button
             key={o.value}
             type="button"
             aria-pressed={o.value === value}
             onClick={() => onChange(o.value)}
-            className="rounded-md px-3 py-1.5 text-sm text-zinc-600 transition-colors hover:text-zinc-900 aria-pressed:bg-white aria-pressed:font-medium aria-pressed:text-zinc-900 aria-pressed:shadow-xs dark:text-zinc-400 dark:hover:text-zinc-100 dark:aria-pressed:bg-zinc-700 dark:aria-pressed:text-zinc-50"
+            className={`relative z-10 rounded-md px-3 py-1.5 text-sm text-zinc-600 transition-colors hover:text-zinc-900 aria-pressed:font-medium aria-pressed:text-zinc-900 motion-reduce:transition-none dark:text-zinc-400 dark:hover:text-zinc-100 dark:aria-pressed:text-zinc-50 ${
+              pill
+                ? ""
+                : "aria-pressed:bg-white aria-pressed:shadow-xs dark:aria-pressed:bg-zinc-700"
+            }`}
           >
             {o.label}
           </button>
         ))}
       </div>
     </fieldset>
+  );
+}
+
+function Spinner() {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      className="size-4 motion-safe:animate-spin motion-reduce:animate-none"
+      aria-hidden
+    >
+      <circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" strokeWidth="2" opacity="0.25" />
+      <path
+        d="M17 10a7 7 0 0 0-7-7"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+function CheckIcon() {
+  return (
+    <svg viewBox="0 0 20 20" className="size-4" aria-hidden>
+      <path
+        d="M4.5 10.5 8 14l7.5-8"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }

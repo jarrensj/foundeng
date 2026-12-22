@@ -2,20 +2,22 @@ import { norm } from "@/lib/receipts/rank";
 import { SIGNAL_KEYS } from "@/lib/receipts/types";
 import type { Candidate, Coverage, Signals } from "@/lib/receipts/types";
 import { useState } from "react";
+import type { DrawerSection } from "./candidate-drawer";
 import { SIGNALS, VERDICTS } from "./copy";
 import { useTweenedNumber } from "./motion";
 
 type Props = {
   candidate: Candidate;
   position: number;
-  onOpen: () => void;
+  /** Opens the drawer; "peers" opens it scrolled to the peer replies. */
+  onOpen: (section?: DrawerSection) => void;
 };
 
 export function CandidateCard({ candidate: c, position, onOpen }: Props) {
   // Same normalisation as the backend, so "local first" highlights a "local-first" chip.
   const shared = new Set(c.overlap.map(norm));
   return (
-    <article className="group relative rounded-xl border border-zinc-200 bg-white p-5 transition hover:border-zinc-400 hover:shadow-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-zinc-900 dark:border-zinc-800 dark:bg-zinc-950 dark:hover:border-zinc-600 dark:has-[:focus-visible]:outline-zinc-100">
+    <article className="group relative rounded-xl border border-zinc-200 bg-white p-5 transition hover:border-zinc-400 hover:shadow-sm has-[h3_button:focus-visible]:outline-2 has-[h3_button:focus-visible]:outline-offset-2 has-[h3_button:focus-visible]:outline-zinc-900 dark:border-zinc-800 dark:bg-zinc-950 dark:hover:border-zinc-600 dark:has-[h3_button:focus-visible]:outline-zinc-100">
       <div className="flex items-start gap-4">
         <Avatar name={c.name} pfp={c.pfp} />
         <div className="min-w-0 flex-1">
@@ -24,7 +26,7 @@ export function CandidateCard({ candidate: c, position, onOpen }: Props) {
               {/* The ::after overlay stretches this button over the card, so the whole card opens the drawer. */}
               <button
                 type="button"
-                onClick={onOpen}
+                onClick={() => onOpen()}
                 aria-haspopup="dialog"
                 className="text-left after:absolute after:inset-0 after:rounded-xl focus:outline-none"
               >
@@ -60,11 +62,19 @@ export function CandidateCard({ candidate: c, position, onOpen }: Props) {
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-3 text-xs text-zinc-500 dark:border-zinc-800/70">
         <div className="flex flex-wrap items-center gap-2">
           <VerdictTag verdict={c.company.verdict} />
-          <span>
-            {c.vouches.n === 0
-              ? "No peer replies"
-              : `${c.vouches.n} ${c.vouches.n === 1 ? "peer" : "peers"} replied`}
-          </span>
+          {c.vouches.n === 0 && c.vouches.praise.length === 0 ? (
+            <span>No peer replies</span>
+          ) : (
+            // Sits above the card-wide click overlay, and opens the drawer at the replies.
+            <button
+              type="button"
+              onClick={() => onOpen("peers")}
+              aria-haspopup="dialog"
+              className="relative z-10 rounded underline-offset-2 hover:text-zinc-900 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 dark:hover:text-zinc-100 dark:focus-visible:outline-zinc-100"
+            >
+              {peerSummary(c.vouches.n, c.vouches.praise.length)}
+            </button>
+          )}
         </div>
         <span
           aria-hidden
@@ -75,6 +85,14 @@ export function CandidateCard({ candidate: c, position, onOpen }: Props) {
       </div>
     </article>
   );
+}
+
+/** "2 peers replied · 2 praised". Praise is listed apart because it never counts toward n. */
+function peerSummary(n: number, praise: number) {
+  const parts = [];
+  if (n > 0) parts.push(`${n} ${n === 1 ? "peer" : "peers"} replied`);
+  if (praise > 0) parts.push(`${praise} praised`);
+  return parts.join(" · ");
 }
 
 function SignalBars({ sig, coverage, position }: { sig: Signals; coverage: Coverage; position: number }) {

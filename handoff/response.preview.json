@@ -86,7 +86,8 @@
       "vouches": {
         "n": 0,
         "companies": [],
-        "replies": []
+        "replies": [],
+        "praise": []
       },
       "tweets": [],
       "evidence": {
@@ -218,7 +219,8 @@
       "vouches": {
         "n": 0,
         "companies": [],
-        "replies": []
+        "replies": [],
+        "praise": []
       },
       "tweets": [],
       "evidence": {

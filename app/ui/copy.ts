@@ -2,10 +2,22 @@ import type {
   CompanyCheck,
   ErrorResponse,
   MatchMeta,
+  PeerReply,
   Role,
   SignalKey,
 } from "@/lib/receipts/types";
 import type { PRESETS } from "@/lib/receipts/rank";
+
+/**
+ * Labels for each kind of peer reply the API returns. Typed by PeerReply["kind"], so a new kind
+ * from the backend fails the type check until it gets a label here.
+ */
+// TODO: add a label for verified industry endorsements if the backend adds them (asked on #17).
+export const PEER_KINDS: Record<PeerReply["kind"], { label: string; plural: string }> = {
+  substantive_question: { label: "Question", plural: "Questions" },
+  specific_feedback: { label: "Feedback", plural: "Feedback" },
+  praise: { label: "Praise", plural: "Praise" },
+};
 
 /** Plain-language names for each signal, matching how the backend counts it. */
 export const SIGNALS: Record<SignalKey, { label: string; hint: string }> = {
