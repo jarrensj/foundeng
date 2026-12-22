@@ -261,3 +261,34 @@ export interface PreparedSnapshot {
   mode: "synthetic";
   candidates: Prepared[];
 }
+
+/**
+ * Body of POST /api/analyze: one specific person to check against the founder's search.
+ * `profile` is a public work URL (personal site, GitHub, portfolio, article) or a full name.
+ */
+export interface AnalyzeRequest {
+  profile: string;
+  role: Role;
+  intent: string;
+  interests: string[];
+  weights: Weights;
+}
+export interface FitMatch {
+  topic: string;
+  evidenceIds: Id[];
+}
+export interface AnalyzeFit {
+  matched: FitMatch[];
+  missing: string[];
+}
+export interface AnalyzeMeta {
+  schemaVersion: "1";
+  status: "ok" | "not_found" | "unsupported_source";
+  dataVersion: string;
+  message?: string;
+}
+export interface AnalyzeResponse {
+  candidate: Candidate | null;
+  fit: AnalyzeFit;
+  meta: AnalyzeMeta;
+}
