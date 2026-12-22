@@ -36,7 +36,7 @@ function exaBody(): Record<string, unknown> {
             profile_url: "",
             work_url: WORK_URL,
             work_title: "Slipstream",
-            excerpt: "Slipstream merges offline edits with CRDTs.",
+            excerpt: "Slipstream is a local-first sync engine.",
             claim: "Built a local-first sync engine.",
             work_kind: "project",
             attribution: "Written by Hiten Example.",
@@ -139,7 +139,14 @@ test("x.com and twitter.com links give 200 unsupported_source with no fetch and 
   fetches = 0;
   await withEnv(ON, okFetch, async () => {
     const before = liveCallsSpent();
-    for (const profile of ["https://x.com/hiten", "https://twitter.com/hiten", "mobile.twitter.com/hiten"]) {
+    for (const profile of [
+      "https://x.com/hiten",
+      "https://twitter.com/hiten",
+      "mobile.twitter.com/hiten",
+      "x.com./hiten",
+      "TWITTER.COM./hiten",
+      "www.x.com/hiten",
+    ]) {
       const { status, json } = await call({ profile });
       assert.equal(status, 200);
       assert.equal(json.candidate, null);

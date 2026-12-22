@@ -489,3 +489,16 @@ test("one bounded request with the documented body and normalized output", async
   assert.equal("category" in sent, false);
   assert.match(sent.query, /local-first developer tools/);
 });
+
+test("topics match whole words only: async is not sync, google is not go", () => {
+  const text =
+    "Replay Debugger by Ada Example: an async replay tool that ships google cloud logs over local_first storage.";
+  const [c] = normalizeExa(
+    body(
+      [person({ excerpt: "", work_title: "Replay Debugger" })],
+      [{ url: "https://example.com/replay-debugger", title: "Replay Debugger", author: null, text }],
+    ),
+    { ...REQ, interests: ["sync", "go", "Local-First", "cloud logs"] },
+  );
+  assert.deepEqual(c.topics, ["Local-First", "cloud logs"]);
+});

@@ -186,6 +186,11 @@ test("x.com and twitter.com links give unsupported_source with no fetch and no c
         "twitter.com/ada",
         "https://mobile.twitter.com/ada/status/1",
         "http://WWW.X.COM/ada",
+        "https://x.com./ada",
+        "x.com./ada",
+        "TWITTER.COM./a",
+        "mobile.twitter.com/a",
+        "www.x.com/a",
       ]) {
         const before = liveCallsSpent();
         const res = await analyzeProfile(req({ profile }));
@@ -214,7 +219,7 @@ test("flag off gives LIVE_UNAVAILABLE with no fetch and no cap spent", async () 
   assert.equal(bodies.length, 0);
 });
 
-test("a URL with a verified person gives ok, the on-host person, drawer fields and fit", async () => {
+test("a URL with a verified person gives ok, only the pasted page's person, drawer fields and fit", async () => {
   const { stub, bodies } = recorder(async () => new Response(JSON.stringify(exaBody())));
   await withLive(ON, stub, async () => {
     const res = await analyzeProfile(req());
@@ -243,10 +248,91 @@ test("a URL with a verified person gives ok, the on-host person, drawer fields a
     assert.deepEqual(res.fit, {
       matched: [
         { topic: "local-first", evidenceIds: [src] },
-        { topic: "devtools", evidenceIds: [src] },
         { topic: "sync", evidenceIds: [src] },
       ],
-      missing: ["payments"],
+      missing: ["payments", "devtools"],
+    });
+  });
+});
+
+test("a URL keeps a person whose work sits under its path and drops everyone else", async () => {
+  const { stub } = recorder(async () => new Response(JSON.stringify(exaBody())));
+  await withLive(ON, stub, async () => {
+    const under = await analyzeProfile(req({ profile: "http://ada.example.com/work/" }));
+    assert.equal(under.meta.status, "ok");
+    assert.equal(under.candidate?.name, "Ada Example");
+    const other = await analyzeProfile(req({ profile: "https://ada.example.com/blog" }));
+    assert.equal(other.meta.status, "not_found");
+    assert.equal(other.candidate, null);
+    const prefix = await analyzeProfile(req({ profile: "https://ada.example.com/wo" }));
+    assert.equal(prefix.meta.status, "not_found");
+  });
+});
+
+/**
+ * Build a stub Exa body with one person on one GitHub repo page.
+ * @param owner GitHub owner and lowercase first name
+ * @param name person name
+ * @returns the body
+ */
+function githubBody(owner: string, name: string): Record<string, unknown> {
+  const url = `https://github.com/${owner}/queue`;
+  return {
+    results: [{ url, title: "queue", author: null, text: `queue by ${name}. A durable queue library.` }],
+    output: {
+      content: {
+        people: [
+          {
+            name,
+            profile_url: `https://github.com/${owner}`,
+            work_url: url,
+            work_title: "queue",
+            excerpt: "",
+            claim: "Wrote a durable queue.",
+            work_kind: "project",
+            attribution: `queue by ${name}`,
+          },
+        ],
+      },
+    },
+  };
+}
+
+test("a GitHub paste keeps only that GitHub owner", async () => {
+  const bob = recorder(async () => new Response(JSON.stringify(githubBody("bob", "Bob Example"))));
+  await withLive(ON, bob.stub, async () => {
+    const res = await analyzeProfile(req({ profile: "https://github.com/ada" }));
+    assert.equal(res.meta.status, "not_found");
+    assert.equal(res.candidate, null);
+  });
+  assert.deepEqual(bob.bodies[0].includeDomains, ["github.com"]);
+  const ada = recorder(async () => new Response(JSON.stringify(githubBody("ada", "Ada Example"))));
+  await withLive(ON, ada.stub, async () => {
+    const res = await analyzeProfile(req({ profile: "github.com/Ada/other-repo" }));
+    assert.equal(res.meta.status, "ok");
+    assert.equal(res.candidate?.name, "Ada Example");
+  });
+});
+
+test("fit matches whole words only: async is not sync, google is not go", async () => {
+  const body = exaBody();
+  const people = (body.output as { content: { people: Record<string, string>[] } }).content.people;
+  const results = body.results as Record<string, unknown>[];
+  results[1].text =
+    "Built and maintained by Ada Example. An async replay queue that ships google cloud logs offline.";
+  people[1].work_title = "Async replay";
+  people[1].excerpt = "An async replay queue that ships google cloud logs offline.";
+  const { stub } = recorder(async () => new Response(JSON.stringify(body)));
+  await withLive(ON, stub, async () => {
+    const res = await analyzeProfile(req({ intent: "", interests: ["sync", "go", "replay queue"] }));
+    assert.equal(res.meta.status, "ok");
+    const c = res.candidate;
+    assert.ok(c);
+    assert.deepEqual(c.topics, ["replay queue"]);
+    assert.deepEqual(c.overlap, ["replay queue"]);
+    assert.deepEqual(res.fit, {
+      matched: [{ topic: "replay queue", evidenceIds: [`${c.id}:src:work`] }],
+      missing: ["sync", "go"],
     });
   });
 });

@@ -25,11 +25,11 @@ import {
   spendLiveCall,
 } from "./match";
 import { norm, overlap, score } from "./rank";
-import { blockedHost, MAX_LIVE_RESULTS, searchExa } from "./exa";
+import { blockedHost, hasTopic, MAX_LIVE_RESULTS, searchExa } from "./exa";
 
 const MAX_PROFILE_CHARS = 300;
 const SCHEME_RE = /^[a-z][a-z0-9+.-]*:\/\//i;
-const BARE_HOST_RE = /^[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?([/?#]|$)/i;
+const BARE_HOST_RE = /^[a-z0-9-]+(\.[a-z0-9-]+)+\.?(:\d+)?([/?#]|$)/i;
 
 export type LiveSearch = (
   query: string,
@@ -45,6 +45,18 @@ export interface AnalyzeOptions {
 }
 
 type Profile = { kind: "url"; url: URL } | { kind: "name"; name: string };
+
+/**
+ * Tell whether pasted text points at X or Twitter, with or without a scheme,
+ * before it is read as a URL or a name.
+ * @param profile trimmed profile text
+ * @returns true when the text parses as a URL on a blocked host
+ */
+function xProfile(profile: string): boolean {
+  if (/\s/.test(profile)) return false;
+  const text = SCHEME_RE.test(profile) ? profile : "https://" + profile;
+  return URL.canParse(text) && blockedHost(new URL(text).hostname);
+}
 
 /**
  * Read a pasted profile as a URL or a name. Text with no spaces that starts
@@ -96,12 +108,32 @@ export function parseAnalyzeRequest(input: unknown): AnalyzeRequest {
 }
 
 /**
- * Lowercase host without a leading "www.".
+ * Lowercase host without a leading "www." or trailing dots.
  * @param host URL host
  * @returns the comparable host
  */
 function bareHost(host: string): string {
-  return host.toLowerCase().replace(/^www\./, "");
+  return host.toLowerCase().replace(/^www\./, "").replace(/\.+$/, "");
+}
+
+/**
+ * Comparable page key: bare host plus path, with no scheme, query, hash or
+ * trailing slash.
+ * @param u parsed URL
+ * @returns the page key
+ */
+function pageKey(u: URL): string {
+  return bareHost(u.hostname) + u.pathname.replace(/\/+$/, "");
+}
+
+/**
+ * The GitHub owner named by a github.com URL path.
+ * @param u parsed URL
+ * @returns the lowercase owner, or null when the URL is not a github.com path
+ */
+function githubOwner(u: URL): string | null {
+  if (bareHost(u.hostname) !== "github.com") return null;
+  return u.pathname.split("/").filter(Boolean)[0]?.toLowerCase() ?? null;
 }
 
 /**
@@ -136,47 +168,37 @@ function analyzeQuery(p: Profile, req: AnalyzeRequest, topics: string[]): string
 }
 
 /**
- * Order verified people for one profile. A name keeps only people whose
- * verified name equals it; a URL puts people whose work page is on the
- * pasted host first.
+ * Keep only the verified people a profile points at. A name keeps people whose
+ * verified name equals it. A URL keeps people whose work page is that URL or
+ * sits under its path, or, for a github.com user or repo URL, people whose
+ * work page or site is owned by that GitHub user.
  * @param raw normalized live candidates in provider order
  * @param p the pasted URL or name
- * @returns candidates in preference order
+ * @returns the kept candidates in provider order
  */
 function preferred(raw: RawCandidate[], p: Profile): RawCandidate[] {
   const live = raw.filter((c) => c.mode === "live");
   if (p.kind === "name")
     return live.filter((c) => personKey(c.name) === personKey(p.name));
-  const host = bareHost(p.url.hostname);
-  const onHost = (c: RawCandidate) =>
-    c.sources.some(
-      (s) =>
-        s.url !== null &&
-        URL.canParse(s.url) &&
-        bareHost(new URL(s.url).hostname) === host,
-    );
-  return [...live.filter(onHost), ...live.filter((c) => !onHost(c))];
-}
-
-/**
- * Build a matcher for a topic as whole words in text passed through norm.
- * @param topic topic text
- * @returns the matcher, or null when the topic has no words
- */
-function topicRe(topic: string): RegExp | null {
-  const words = norm(topic)
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  if (!words.length) return null;
-  return new RegExp(`(?<![\\p{L}\\p{N}])${words.join("\\s+")}(?![\\p{L}\\p{N}])`, "u");
+  const key = pageKey(p.url);
+  const owner = githubOwner(p.url);
+  const urls = (c: RawCandidate) =>
+    [...c.sources.map((s) => s.url), c.socials.site]
+      .filter((u): u is string => u !== null && URL.canParse(u))
+      .map((u) => new URL(u));
+  return live.filter((c) =>
+    urls(c).some((u) => {
+      const k = pageKey(u);
+      if (k === key || k.startsWith(key + "/")) return true;
+      return owner !== null && githubOwner(u) === owner;
+    }),
+  );
 }
 
 /**
  * Split request topics into those the verified work shows and those it does
- * not. A topic matches a source excerpt or a work title as whole words. A
- * topic that only matches the candidate's topics cites the source pages those
- * topics were read from.
+ * not. A topic matches only a source excerpt or a work title, as whole words,
+ * and cites the evidence IDs of the texts that contain it.
  * @param topics request topics
  * @param c the analyzed candidate
  * @param raw the live candidate it was built from, for work titles
@@ -193,13 +215,10 @@ function fitOf(topics: string[], c: Candidate, raw: RawCandidate): AnalyzeFit {
   ];
   const fit: AnalyzeFit = { matched: [], missing: [] };
   for (const topic of topics) {
-    const re = topicRe(topic);
-    const ids = re
-      ? [...new Set(texts.filter((t) => re.test(norm(t.text))).flatMap((t) => t.ids))]
-      : [];
+    const ids = [
+      ...new Set(texts.filter((t) => hasTopic(topic, t.text)).flatMap((t) => t.ids)),
+    ];
     if (ids.length) fit.matched.push({ topic, evidenceIds: ids });
-    else if (re && overlap([topic], c.topics).length)
-      fit.matched.push({ topic, evidenceIds: sources.map((e) => e.id) });
     else fit.missing.push(topic);
   }
   return fit;
@@ -234,9 +253,7 @@ export async function analyzeProfile(
   opts: AnalyzeOptions = {},
 ): Promise<AnalyzeResponse> {
   const topics = uniqueTopics(intentTopics(req));
-  const p = readProfile(req.profile);
-  if (p === null) throw new MatchError("INVALID_REQUEST", "Invalid profile");
-  if (p.kind === "url" && blockedHost(p.url.hostname))
+  if (xProfile(req.profile))
     return {
       candidate: null,
       fit: { matched: [], missing: topics },
@@ -248,6 +265,8 @@ export async function analyzeProfile(
           "We do not read X or Twitter links. Paste the person's own site, GitHub profile or full name instead.",
       },
     };
+  const p = readProfile(req.profile);
+  if (p === null) throw new MatchError("INVALID_REQUEST", "Invalid profile");
   if (process.env.RECEIPTS_LIVE !== "1" || !process.env.EXA_API_KEY)
     throw new MatchError("LIVE_UNAVAILABLE", "Live discovery is not enabled");
   spendLiveCall();

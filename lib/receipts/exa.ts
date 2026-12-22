@@ -15,6 +15,7 @@ import type {
   RawProject,
   Source,
 } from "./types";
+import { norm as topicNorm } from "./rank";
 
 type LiveCode = Extract<
   ErrorResponse["error"]["code"],
@@ -152,12 +153,39 @@ function urlKey(u: URL): string {
 
 /**
  * Tells whether a host is a blocked social host or one of its subdomains.
+ * Trailing dots are ignored, so "x.com." is blocked too.
  * @param host - The URL host.
  * @returns True when the host is blocked.
  */
 export function blockedHost(host: string): boolean {
-  const h = host.toLowerCase();
+  const h = host.toLowerCase().replace(/\.+$/, "");
   return BLOCKED_HOSTS.some((b) => h === b || h.endsWith(`.${b}`));
+}
+
+/**
+ * Builds a matcher for a topic as whole words in text passed through the
+ * rank topic norm, so "sync" does not match inside "async".
+ * @param topic - Topic text.
+ * @returns The matcher, or null when the topic has no words.
+ */
+function topicRe(topic: string): RegExp | null {
+  const words = topicNorm(topic)
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  if (!words.length) return null;
+  return new RegExp(`(?<![\\p{L}\\p{N}])${words.join("\\s+")}(?![\\p{L}\\p{N}])`, "u");
+}
+
+/**
+ * Tells whether a topic appears as whole words in some text.
+ * @param topic - Topic text.
+ * @param text - Text to search.
+ * @returns True when the topic is in the text.
+ */
+export function hasTopic(topic: string, text: string): boolean {
+  const re = topicRe(topic);
+  return re !== null && re.test(topicNorm(text));
 }
 
 /**
@@ -504,7 +532,7 @@ export function normalizeExa(body: unknown, req: DiscoveryRequest): RawCandidate
 
     const source: Source = work.host.toLowerCase() === "github.com" ? "GitHub" : "Web";
     const sourceId = `${id}:src:work`;
-    const haystack = `${w.work_title} ${excerpt} ${page.text} ${page.highlights.join(" ")}`.toLowerCase();
+    const haystack = `${w.work_title} ${excerpt} ${page.text} ${page.highlights.join(" ")}`;
     out.push({
       id,
       name: norm(w.name),
@@ -512,7 +540,7 @@ export function normalizeExa(body: unknown, req: DiscoveryRequest): RawCandidate
       role: req.role,
       mode: "live",
       socials: { x: null, github: null, site: profile },
-      topics: req.interests.filter((t) => t && haystack.includes(t.toLowerCase())),
+      topics: req.interests.filter((t) => hasTopic(t, haystack)),
       sources: [
         { id: sourceId, source, at: page.publishedDate, excerpt, url: page.url },
       ],
