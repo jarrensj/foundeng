@@ -67,7 +67,7 @@ export function WeightsPanel({ weights, onChange }: Props) {
               type="button"
               aria-pressed={active}
               onClick={() => glideTo(PRESETS[name])}
-              className="rounded-md border border-zinc-300 px-2.5 py-1 text-xs font-medium text-zinc-700 hover:border-zinc-500 aria-pressed:border-zinc-900 aria-pressed:bg-zinc-900 aria-pressed:text-white dark:border-zinc-700 dark:text-zinc-300 dark:aria-pressed:border-zinc-100 dark:aria-pressed:bg-zinc-100 dark:aria-pressed:text-zinc-900"
+              className="rounded-md border border-zinc-300 px-2.5 py-1 text-xs font-medium text-zinc-700 transition-[transform,color,background-color,border-color] duration-150 ease-out hover:border-zinc-500 active:scale-[0.97] motion-reduce:transition-none motion-reduce:transform-none motion-reduce:active:scale-100 aria-pressed:border-zinc-900 aria-pressed:bg-zinc-900 aria-pressed:text-white dark:border-zinc-700 dark:text-zinc-300 dark:aria-pressed:border-zinc-100 dark:aria-pressed:bg-zinc-100 dark:aria-pressed:text-zinc-900"
             >
               {PRESET_LABELS[name]}
             </button>
