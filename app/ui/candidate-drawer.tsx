@@ -46,7 +46,7 @@ export function CandidateDrawer({ candidate, onClose }: Props) {
 }
 
 function Body({ c, onClose }: { c: Candidate; onClose: () => void }) {
-  const evidence = Object.values(c.evidence);
+  const cited = citedEvidence(c);
   const socials = (
     [
       ["X", c.socials.x],
@@ -207,8 +207,8 @@ function Body({ c, onClose }: { c: Candidate; onClose: () => void }) {
           </Section>
         )}
 
-        <Section title={`Evidence (${evidence.length})`}>
-          <EvidenceList c={c} />
+        <Section title={`Evidence (${cited.length || Math.min(Object.keys(c.evidence).length, 6)})`}>
+          <EvidenceList c={c} cited={cited} />
         </Section>
 
         <Section title="Reach out">
@@ -265,12 +265,11 @@ function citedEvidence(c: Candidate): EvidenceItem[] {
 }
 
 /** Cited evidence first; the rest (often hundreds of raw posts) behind a toggle. */
-function EvidenceList({ c }: { c: Candidate }) {
+function EvidenceList({ c, cited }: { c: Candidate; cited: EvidenceItem[] }) {
   const [showAll, setShowAll] = useState(false);
   const all = Object.values(c.evidence);
   if (all.length === 0) return <Empty>No evidence attached.</Empty>;
 
-  const cited = citedEvidence(c);
   const citedIds = new Set(cited.map((e) => e.id));
   const rest = all.filter((e) => !citedIds.has(e.id));
   const shown = cited.length > 0 ? cited : all.slice(0, 6);
@@ -278,11 +277,6 @@ function EvidenceList({ c }: { c: Candidate }) {
 
   return (
     <>
-      {cited.length > 0 && (
-        <p className="mb-2 text-xs text-zinc-500">
-          The {cited.length} {cited.length === 1 ? "item" : "items"} this receipt cites.
-        </p>
-      )}
       <ul className="space-y-3">
         {shown.map((e) => (
           <EvidenceRow key={e.id} e={e} />
@@ -307,9 +301,15 @@ function EvidenceRow({ e }: { e: EvidenceItem }) {
     <li className="rounded-lg border border-zinc-200 px-3 py-2 dark:border-zinc-800">
       <p className="flex flex-wrap items-center gap-x-2 text-xs text-zinc-500">
         <span className="font-medium text-zinc-700 dark:text-zinc-300">{e.source}</span>
-        <span>{formatDate(e.at)}</span>
+        <span>
+          {!e.at && e.window ? `${formatDate(e.window.from)} – ${formatDate(e.window.until)}` : formatDate(e.at)}
+        </span>
         {e.provenance === "retrieved" && <span>retrieved</span>}
-        {e.kind === "aggregate" && <span>summary of {e.sourceIds.length} items</span>}
+        {e.kind === "aggregate" && (
+          <span>
+            based on {e.sourceIds.length} {e.sourceIds.length === 1 ? "source" : "sources"}
+          </span>
+        )}
       </p>
       <blockquote className="mt-1 text-sm">“{e.excerpt}”</blockquote>
       {e.claim !== e.excerpt && <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">Claim: {e.claim}</p>}
