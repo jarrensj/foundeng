@@ -6,7 +6,8 @@ import { Avatar, VerdictTag } from "./candidate-card";
 import { PeerPost } from "./peer-post";
 
 /** A section the drawer can open scrolled to. */
-export type DrawerSection = "peers";
+export type DrawerSection = "peers" | "evidence";
+const SECTION_IDS: Record<DrawerSection, string> = { peers: "peer-feedback", evidence: "evidence" };
 
 type Props = {
   candidate: Candidate | null;
@@ -25,7 +26,7 @@ export function CandidateDrawer({ candidate, section, onClose }: Props) {
     if (candidate && !dialog.open) {
       dialog.showModal();
       // Runs here, after showModal, because the dialog is display: none until then.
-      if (section === "peers") dialog.querySelector("#peer-feedback")?.scrollIntoView({ block: "start" });
+      if (section) dialog.querySelector(`#${SECTION_IDS[section]}`)?.scrollIntoView({ block: "start" });
     }
     if (!candidate && dialog.open) dialog.close();
     document.documentElement.style.overflow = candidate ? "hidden" : "";
@@ -194,7 +195,7 @@ function Body({ c, onClose }: { c: Candidate; onClose: () => void }) {
           </Section>
         )}
 
-        <Section title={`Evidence (${cited.length || Math.min(Object.keys(c.evidence).length, 6)})`}>
+        <Section id="evidence" title={`Evidence (${cited.length || Math.min(Object.keys(c.evidence).length, 6)})`}>
           <EvidenceList c={c} cited={cited} />
         </Section>
 
