@@ -8,6 +8,7 @@ import { timingSafeEqual } from "node:crypto";
 import { SIGNAL_KEYS } from "./types";
 import type {
   Candidate,
+  Discover,
   ErrorResponse,
   MatchRequest,
   MatchResponse,
@@ -19,7 +20,7 @@ import type {
   Weights,
 } from "./types";
 import { PREVIEW } from "./preview";
-import { overlap, rank, selectPrepared } from "./rank";
+import { overlap, rank, score, selectPrepared } from "./rank";
 import { extract, validatePrepared } from "./evidence";
 import { template } from "./copy";
 import { discoverLive, MAX_LIVE_RESULTS } from "./exa";
@@ -180,12 +181,16 @@ const LIVE_CODES: readonly MatchErrorCode[] = [
 /**
  * Call the live provider and map its failures to wire error codes.
  * @param req validated live request
+ * @param source live provider to call
  * @returns normalized live raw candidates
  * @throws MatchError with LIVE_UNAVAILABLE, LIVE_FAILED or LIVE_TIMEOUT
  */
-async function discover(req: MatchRequest): Promise<RawCandidate[]> {
+async function discover(
+  req: MatchRequest,
+  source: Discover,
+): Promise<RawCandidate[]> {
   try {
-    return await discoverLive({
+    return await source({
       role: req.role,
       intent: req.intent,
       interests: req.interests,
@@ -218,10 +223,12 @@ function prepareLive(raw: RawCandidate): Prepared | null {
 }
 
 /**
- * Caller context that the HTTP layer passes in.
+ * Caller context. The HTTP layer passes liveToken; discover replaces the live
+ * provider and defaults to discoverLive.
  */
 export interface MatchOptions {
   liveToken?: string | null;
+  discover?: Discover;
 }
 
 export const LIVE_TOKEN_HEADER = "x-receipts-live-token";
@@ -266,10 +273,12 @@ function guardLive(opts: MatchOptions): void {
 }
 
 /**
- * Run one live match: guard, discover, extract, draft, validate, rank.
+ * Run one live match: guard, discover, extract, draft, validate, score.
+ * Candidates keep provider order and are not sorted, so a client that re-ranks
+ * from response order keeps provider order for unscored live rows.
  * @param req validated live request
- * @param opts caller context with the request token
- * @returns ranked live candidates and live metadata
+ * @param opts caller context with the request token and optional provider
+ * @returns scored live candidates in provider order and live metadata
  * @throws MatchError with a LIVE_* code when the guard or discovery fails
  */
 async function executeLive(
@@ -277,16 +286,16 @@ async function executeLive(
   opts: MatchOptions,
 ): Promise<MatchResponse> {
   guardLive(opts);
-  const raw = await discover(req);
+  const raw = await discover(req, opts.discover ?? discoverLive);
   const items = raw
     .filter((c) => c.mode === "live")
     .map(prepareLive)
     .filter((p): p is Prepared => p !== null);
   return {
-    candidates: rank(
-      items.map((p) => project(p, req.interests)),
-      req.weights,
-    ),
+    candidates: items.map((p) => ({
+      ...project(p, req.interests),
+      score: score(p.sig, p.coverage, req.weights),
+    })),
     meta: {
       schemaVersion: "1",
       requestedMode: "live",
