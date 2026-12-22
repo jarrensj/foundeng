@@ -1,3 +1,4 @@
+import { norm } from "@/lib/receipts/rank";
 import { SIGNAL_KEYS } from "@/lib/receipts/types";
 import type { Candidate, Coverage, Signals } from "@/lib/receipts/types";
 import { SIGNALS, VERDICTS } from "./copy";
@@ -10,7 +11,8 @@ type Props = {
 };
 
 export function CandidateCard({ candidate: c, position, simulated, onOpen }: Props) {
-  const shared = new Set(c.overlap.map((t) => t.toLowerCase()));
+  // Same normalisation as the backend, so "local first" highlights a "local-first" chip.
+  const shared = new Set(c.overlap.map(norm));
   return (
     <article className="group relative rounded-xl border border-zinc-200 bg-white p-5 transition hover:border-zinc-400 hover:shadow-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-zinc-900 dark:border-zinc-800 dark:bg-zinc-950 dark:hover:border-zinc-600 dark:has-[:focus-visible]:outline-zinc-100">
       <div className="flex items-start gap-4">
@@ -45,7 +47,7 @@ export function CandidateCard({ candidate: c, position, simulated, onOpen }: Pro
           <span
             key={t}
             className={
-              shared.has(t.toLowerCase())
+              shared.has(norm(t))
                 ? "rounded-md bg-zinc-900 px-2 py-0.5 text-xs text-white dark:bg-zinc-100 dark:text-zinc-900"
                 : "rounded-md bg-zinc-100 px-2 py-0.5 text-xs text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400"
             }
