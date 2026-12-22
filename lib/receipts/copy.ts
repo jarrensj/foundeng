@@ -273,10 +273,12 @@ export function checkModelOutput(
   if (new Set(qs).size !== qs.length) return "duplicate questions";
   if (!parsed.dm.text.includes(core.name) || !parsed.tldr.text.includes(core.name))
     return "name missing from tldr or dm";
-  const factText = facts.map((f) => f.claim + " " + f.excerpt).join(" ");
+  const factNumbers = new Set(
+    facts.map((f) => f.claim + " " + f.excerpt).join(" ").match(/\d+(?:\.\d+)?/g) ?? [],
+  );
   for (const g of all)
     for (const n of g.text.match(/\d+(?:\.\d+)?/g) ?? [])
-      if (!factText.includes(n)) return "unsupported number " + n;
+      if (!factNumbers.has(n)) return "unsupported number " + n;
   return {
     tldr: parsed.tldr.text.trim(),
     dm: parsed.dm.text.trim(),

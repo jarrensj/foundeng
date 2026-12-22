@@ -204,6 +204,18 @@ test("model: invented numbers, wrong name, extra questions and refusals fall bac
   assert.equal((await generateReport(core)).fallback, "http 500");
 });
 
+test("model: a number inside a longer fact number does not count as supported", async () => {
+  const core = extract(tiny("mara", MARA_HERO + " Job sync-push#4471 retried."));
+  const id = selectFacts(core)[0].id;
+  assert.match(core.evidence[id].excerpt, /4471/);
+  const out = goodOutput(id);
+  out.tldr.text = "Mara traced 47 retries with a replay debugger.";
+  stubFetch(() => modelResponse(out));
+  const r = await generateReport(core);
+  assert.equal(r.fallback, "unsupported number 47");
+  assert.deepEqual(r.draft, template(core));
+});
+
 test("model: a timeout falls back to the template with no retry", async () => {
   const core = maraCore();
   stubFetch(() => {
