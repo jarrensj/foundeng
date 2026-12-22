@@ -6,7 +6,8 @@ import { Avatar, ShortlistToggle, VerdictTag } from "./candidate-card";
 import { PeerPost } from "./peer-post";
 
 /** A section the drawer can open scrolled to. */
-export type DrawerSection = "peers";
+export type DrawerSection = "peers" | "evidence";
+const SECTION_IDS: Record<DrawerSection, string> = { peers: "peer-feedback", evidence: "evidence" };
 
 type Props = {
   candidate: Candidate | null;
@@ -17,6 +18,12 @@ type Props = {
   onToggleShortlist: () => void;
 };
 
+const DRAWER_MS = 220;
+
+function reducedMotion() {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
 /** Right-hand drawer with everything behind one candidate's score. */
 export function CandidateDrawer({
   candidate,
@@ -26,36 +33,56 @@ export function CandidateDrawer({
   onToggleShortlist,
 }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
+  // Keep the last candidate mounted until the exit slide finishes, so the panel
+  // doesn't empty out while it is still travelling off-screen.
+  const [held, setHeld] = useState<Candidate | null>(candidate);
+  if (candidate && held !== candidate) setHeld(candidate);
+  const shown = candidate ?? held;
+  const clearExit = useRef(0);
 
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
+    if (candidate) window.clearTimeout(clearExit.current);
     if (candidate && !dialog.open) {
       dialog.showModal();
       // Runs here, after showModal, because the dialog is display: none until then.
-      if (section === "peers") dialog.querySelector("#peer-feedback")?.scrollIntoView({ block: "start" });
+      if (section) dialog.querySelector(`#${SECTION_IDS[section]}`)?.scrollIntoView({ block: "start" });
     }
     if (!candidate && dialog.open) dialog.close();
-    document.documentElement.style.overflow = candidate ? "hidden" : "";
+    document.documentElement.style.overflow = shown ? "hidden" : "";
     return () => {
       document.documentElement.style.overflow = "";
     };
-  }, [candidate, section]);
+  }, [candidate, section, shown]);
+
+  useEffect(() => () => window.clearTimeout(clearExit.current), []);
+
+  function handleClose() {
+    onClose();
+    window.clearTimeout(clearExit.current);
+    if (reducedMotion()) {
+      setHeld(null);
+      return;
+    }
+    clearExit.current = window.setTimeout(() => setHeld(null), DRAWER_MS);
+  }
 
   return (
     <dialog
       ref={ref}
       aria-labelledby="drawer-title"
-      onClose={onClose}
+      onClose={handleClose}
       onClick={(e) => {
         // A click on the dialog element itself is a click on the backdrop.
         if (e.target === e.currentTarget) e.currentTarget.close();
       }}
-      className="fixed inset-0 m-0 ml-auto h-dvh max-h-none w-full max-w-xl bg-zinc-50 p-0 text-zinc-900 shadow-2xl backdrop:bg-zinc-950/40 dark:bg-zinc-950 dark:text-zinc-100 dark:backdrop:bg-black/60"
+      className="candidate-drawer fixed inset-0 m-0 ml-auto h-dvh max-h-none w-full max-w-xl bg-zinc-50 p-0 text-zinc-900 shadow-2xl backdrop:bg-zinc-950/40 motion-reduce:transition-none dark:bg-zinc-950 dark:text-zinc-100 dark:backdrop:bg-black/60"
     >
-      {candidate && (
+      {shown && (
         <Body
-          c={candidate}
+          key={shown.id}
+          c={shown}
           shortlisted={shortlisted}
           onClose={() => ref.current?.close()}
           onToggleShortlist={onToggleShortlist}
@@ -88,7 +115,7 @@ function Body({
   return (
     <div className="flex h-full flex-col">
       <header className="flex items-start gap-4 border-b border-zinc-200 bg-white px-6 py-5 dark:border-zinc-800 dark:bg-zinc-950">
-        <Avatar name={c.name} pfp={c.pfp} size="lg" />
+        <Avatar seed={c.id} pfp={c.pfp} size="lg" />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <h2 id="drawer-title" className="text-lg font-semibold">
@@ -133,7 +160,7 @@ function Body({
 
         <Section title="Signals">
           <ul className="space-y-3">
-            {SIGNAL_KEYS.map((k) => {
+            {SIGNAL_KEYS.map((k, i) => {
               const d = c.signalDetails[k];
               const covered = c.coverage[k];
               const value = Math.max(0, Math.min(100, c.sig[k]));
@@ -145,7 +172,10 @@ function Body({
                   </div>
                   <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
                     {covered && (
-                      <div className="h-full rounded-full bg-zinc-800 dark:bg-zinc-200" style={{ width: `${value}%` }} />
+                      <div
+                        className="h-full rounded-full bg-zinc-800 transition-[width] duration-500 motion-safe:animate-bar-fill motion-reduce:animate-none motion-reduce:transition-none dark:bg-zinc-200"
+                        style={{ width: `${value}%`, animationDelay: `${i * 50}ms` }}
+                      />
                     )}
                   </div>
                   <p className="mt-1 text-xs text-zinc-700 dark:text-zinc-300">
@@ -215,7 +245,7 @@ function Body({
           </Section>
         )}
 
-        <Section title={`Evidence (${cited.length || Math.min(Object.keys(c.evidence).length, 6)})`}>
+        <Section id="evidence" title={`Evidence (${cited.length || Math.min(Object.keys(c.evidence).length, 6)})`}>
           <EvidenceList c={c} cited={cited} />
         </Section>
 
@@ -275,7 +305,14 @@ function citedEvidence(c: Candidate): EvidenceItem[] {
 /** Cited evidence first; the rest (often hundreds of raw posts) behind a toggle. */
 function EvidenceList({ c, cited }: { c: Candidate; cited: EvidenceItem[] }) {
   const [showAll, setShowAll] = useState(false);
+  const [present, setPresent] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const hideRest = useRef(0);
+  const toggleRef = useRef<HTMLButtonElement>(null);
   const all = Object.values(c.evidence);
+
+  useEffect(() => () => window.clearTimeout(hideRest.current), []);
+
   if (all.length === 0) return <Empty>No evidence attached.</Empty>;
 
   const citedIds = new Set(cited.map((e) => e.id));
@@ -283,18 +320,55 @@ function EvidenceList({ c, cited }: { c: Candidate; cited: EvidenceItem[] }) {
   const shown = cited.length > 0 ? cited : all.slice(0, 6);
   const hidden = cited.length > 0 ? rest : all.slice(6);
 
+  function toggle() {
+    window.clearTimeout(hideRest.current);
+    if (showAll) {
+      setExpanded(false);
+      toggleRef.current?.scrollIntoView({ block: "nearest", behavior: reducedMotion() ? "auto" : "smooth" });
+      if (reducedMotion()) {
+        setShowAll(false);
+        setPresent(false);
+        return;
+      }
+      hideRest.current = window.setTimeout(() => {
+        setShowAll(false);
+        setPresent(false);
+      }, 280);
+      return;
+    }
+    setShowAll(true);
+    setPresent(true);
+    setExpanded(true);
+  }
+
   return (
     <>
       <ul className="space-y-3">
         {shown.map((e) => (
           <EvidenceRow key={e.id} e={e} />
         ))}
-        {showAll && hidden.map((e) => <EvidenceRow key={e.id} e={e} />)}
       </ul>
+      {hidden.length > 0 && present && (
+        <ul
+          className={`mt-3 space-y-3 transition-[opacity,transform] duration-300 ease-out motion-reduce:transition-none ${
+            expanded ? "translate-y-0 opacity-100" : "-translate-y-1 opacity-0"
+          }`}
+        >
+          {hidden.map((e, i) => (
+            <EvidenceRow
+              key={e.id}
+              e={e}
+              className="motion-safe:animate-evidence-in motion-reduce:animate-none"
+              style={{ animationDelay: `${Math.min(i, 7) * 30}ms` }}
+            />
+          ))}
+        </ul>
+      )}
       {hidden.length > 0 && (
         <button
+          ref={toggleRef}
           type="button"
-          onClick={() => setShowAll((v) => !v)}
+          onClick={toggle}
           className="mt-3 rounded-md border border-zinc-300 px-2.5 py-1 text-xs font-medium hover:border-zinc-500 dark:border-zinc-700 dark:hover:border-zinc-500"
         >
           {showAll ? "Show cited only" : `Show all ${all.length} items`}
@@ -304,9 +378,20 @@ function EvidenceList({ c, cited }: { c: Candidate; cited: EvidenceItem[] }) {
   );
 }
 
-function EvidenceRow({ e }: { e: EvidenceItem }) {
+function EvidenceRow({
+  e,
+  className,
+  style,
+}: {
+  e: EvidenceItem;
+  className?: string;
+  style?: { animationDelay?: string };
+}) {
   return (
-    <li className="rounded-lg border border-zinc-200 px-3 py-2 dark:border-zinc-800">
+    <li
+      className={`rounded-lg border border-zinc-200 px-3 py-2 dark:border-zinc-800${className ? ` ${className}` : ""}`}
+      style={style}
+    >
       <p className="flex flex-wrap items-center gap-x-2 text-xs text-zinc-500">
         <span className="font-medium text-zinc-700 dark:text-zinc-300">{e.source}</span>
         <span>

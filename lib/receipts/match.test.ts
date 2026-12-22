@@ -5,7 +5,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { executeMatch, loadSnapshot, MatchError, parseRequest } from "./match";
+import { executeMatch, loadSnapshot, MatchError, mixedEnabled, parseRequest } from "./match";
 import type { MatchRequest, RawCandidate, Weights } from "./types";
 import prepared from "./prepared.json";
 import { PREVIEW } from "./preview";
@@ -373,6 +373,8 @@ test("loadSnapshot falls back to preview on a broken envelope or row", () => {
   const dupIds = snapCopy();
   dupIds.candidates[1].id = dupIds.candidates[0].id;
   const empty = { ...snapCopy(), candidates: [] };
+  const livePrefixId = snapCopy();
+  livePrefixId.candidates[0].id = "live-" + livePrefixId.candidates[0].id;
   const badRow = snapCopy();
   (badRow.candidates[0] as Record<string, unknown>).sig = null;
   const cases: unknown[] = [
@@ -384,6 +386,7 @@ test("loadSnapshot falls back to preview on a broken envelope or row", () => {
     liveRow,
     dupIds,
     empty,
+    livePrefixId,
     { ...snapCopy(), candidates: "x" },
     badRow,
   ];
@@ -456,4 +459,188 @@ test("live keeps provider order and sets scores without sorting", async () => {
     assert.equal(typeof res.candidates[1].score, "number");
     assert.equal(res.candidates[1].score, 25);
   });
+});
+
+const NO_FETCH = async (): Promise<Response> => {
+  throw new Error("fetch must not run");
+};
+
+/**
+ * Build a stub live provider that counts its calls.
+ * @param rows rows to return, or an error to throw
+ * @returns the provider and a call counter
+ */
+function stubDiscover(rows: RawCandidate[] | Error): {
+  discover: () => Promise<RawCandidate[]>;
+  calls: () => number;
+} {
+  let n = 0;
+  return {
+    discover: async () => {
+      n++;
+      if (rows instanceof Error) throw rows;
+      return rows;
+    },
+    calls: () => n,
+  };
+}
+
+/**
+ * Build an error that carries a wire error code, as exa.ts throws.
+ * @param code wire error code
+ * @returns the error
+ */
+function coded(code: string): Error {
+  return Object.assign(new Error("provider said no"), { code });
+}
+
+const LOCAL_FIRST = { intent: "local-first sync" };
+
+test("mixed: flag off gives synthetic only and no live call", async () => {
+  const live = stubDiscover([liveRaw("live-b", false)]);
+  await withLive({ ...ON, RECEIPTS_LIVE: undefined }, NO_FETCH, async () => {
+    const r = req(LOCAL_FIRST);
+    assert.equal(mixedEnabled(r), false);
+    const res = await executeMatch(r, { mixed: mixedEnabled(r), discover: live.discover });
+    assert.deepEqual(res.candidates.map((c) => c.id), ["kai", "mara", "ines"]);
+    assert.equal(res.meta.dataMode, "synthetic");
+    assert.equal(res.meta.stage, "prepared");
+    assert.equal(res.meta.live, undefined);
+  });
+  await withLive({ ...ON, EXA_API_KEY: undefined }, NO_FETCH, async () => {
+    assert.equal(mixedEnabled(req(LOCAL_FIRST)), false);
+  });
+  assert.equal(live.calls(), 0);
+});
+
+test("mixed: flag on plus intent ranks synthetic first, then unscored live rows in provider order", async () => {
+  const live = stubDiscover([liveRaw("live-b", false), liveRaw("live-a", false)]);
+  await withLive(ON, NO_FETCH, async () => {
+    const r = req(LOCAL_FIRST);
+    assert.equal(mixedEnabled(r), true);
+    const res = await executeMatch(r, { mixed: true, discover: live.discover });
+    assert.deepEqual(res.candidates.map((c) => c.id), ["kai", "mara", "ines", "live-b", "live-a"]);
+    assert.deepEqual(res.candidates.map((c) => c.score), [83, 74, 59, null, null]);
+    assert.deepEqual(res.candidates.map((c) => c.mode), ["synthetic", "synthetic", "synthetic", "live", "live"]);
+    assert.equal(res.meta.requestedMode, "synthetic");
+    assert.equal(res.meta.dataMode, "mixed");
+    assert.equal(res.meta.stage, "mixed");
+    assert.equal(res.meta.intentStatus, "matched");
+    assert.match(res.meta.dataVersion, /^prepared-v1\+live-/);
+    assert.deepEqual(res.meta.live, { status: "ok", count: 2 });
+    assert.equal(res.meta.message, undefined);
+  });
+  assert.equal(live.calls(), 1);
+});
+
+test("mixed: interests alone also turn mixed mode on", async () => {
+  await withLive(ON, NO_FETCH, async () => {
+    assert.equal(mixedEnabled(req({ interests: ["devtools"] })), true);
+    assert.equal(mixedEnabled(req({ intent: "x", mode: "live" })), false);
+  });
+});
+
+test("mixed: flag on plus empty intent makes no live call", async () => {
+  const live = stubDiscover([liveRaw("live-b", false)]);
+  await withLive(ON, NO_FETCH, async () => {
+    assert.equal(mixedEnabled(req()), false);
+    const plain = await executeMatch(req(), { mixed: mixedEnabled(req()), discover: live.discover });
+    assert.equal(plain.meta.live, undefined);
+    const forced = await executeMatch(req(), { mixed: true, discover: live.discover });
+    assert.deepEqual(forced.meta.live, { status: "off", count: 0 });
+    assert.equal(forced.meta.dataMode, "synthetic");
+    assert.ok(forced.candidates.every((c) => c.mode === "synthetic"));
+  });
+  assert.equal(live.calls(), 0);
+});
+
+test("mixed: live failure returns synthetic results with live status and message", async () => {
+  const cases: [Error, string][] = [
+    [coded("LIVE_UNAVAILABLE"), "unavailable"],
+    [coded("LIVE_TIMEOUT"), "timeout"],
+    [coded("LIVE_FAILED"), "failed"],
+    [new Error("boom"), "failed"],
+  ];
+  await withLive(ON, NO_FETCH, async () => {
+    for (const [err, status] of cases) {
+      const res = await executeMatch(req(LOCAL_FIRST), {
+        mixed: true,
+        discover: stubDiscover(err).discover,
+      });
+      assert.deepEqual(res.candidates.map((c) => c.id), ["kai", "mara", "ines"]);
+      assert.equal(res.meta.dataMode, "synthetic");
+      assert.equal(res.meta.stage, "prepared");
+      assert.equal(res.meta.intentStatus, "matched");
+      assert.deepEqual(res.meta.live, { status, count: 0 });
+      assert.equal(
+        res.meta.message,
+        "Live search was unavailable for this request; showing simulated results only.",
+      );
+    }
+  });
+});
+
+test("mixed: unrecognized intent keeps both messages", async () => {
+  await withLive(ON, NO_FETCH, async () => {
+    const res = await executeMatch(req({ intent: "zzz unknown" }), {
+      mixed: true,
+      discover: stubDiscover(coded("LIVE_TIMEOUT")).discover,
+    });
+    assert.equal(res.meta.intentStatus, "unrecognized");
+    assert.equal(
+      res.meta.message,
+      "No exact demo topic recognized; showing role pool. Live search was unavailable for this request; showing simulated results only.",
+    );
+  });
+});
+
+test("mixed: cap reached gives synthetic only without a live call", async () => {
+  const live = stubDiscover([liveRaw("live-b", false)]);
+  await withLive({ ...ON, RECEIPTS_LIVE_MAX: "0" }, NO_FETCH, async () => {
+    const res = await executeMatch(req(LOCAL_FIRST), { mixed: true, discover: live.discover });
+    assert.deepEqual(res.candidates.map((c) => c.id), ["kai", "mara", "ines"]);
+    assert.deepEqual(res.meta.live, { status: "unavailable", count: 0 });
+    assert.match(res.meta.message ?? "", /Live search was unavailable/);
+  });
+  assert.equal(live.calls(), 0);
+});
+
+test("mixed: needs no live token", async () => {
+  const live = stubDiscover([liveRaw("live-b", false)]);
+  await withLive({ ...ON, RECEIPTS_LIVE_TOKEN: "s3cret-token" }, NO_FETCH, async () => {
+    const res = await executeMatch(req(LOCAL_FIRST), { mixed: true, discover: live.discover });
+    assert.deepEqual(res.meta.live, { status: "ok", count: 1 });
+    assert.equal(res.candidates.at(-1)?.id, "live-b");
+  });
+  assert.equal(live.calls(), 1);
+});
+
+test("mixed: live IDs without the live prefix get it, so they never collide with synthetic IDs", async () => {
+  await withLive(ON, NO_FETCH, async () => {
+    const res = await executeMatch(req(LOCAL_FIRST), {
+      mixed: true,
+      discover: stubDiscover([liveRaw("kai", false)]).discover,
+    });
+    assert.deepEqual(res.candidates.map((c) => c.id), ["kai", "mara", "ines", "live-kai"]);
+  });
+});
+
+test("mixed: explicit live mode ignores mixed and stays live only, token-gated", async () => {
+  const live = stubDiscover([liveRaw("live-b", false), liveRaw("live-a", true)]);
+  await withLive({ ...ON, RECEIPTS_LIVE_TOKEN: "s3cret-token" }, NO_FETCH, async () => {
+    await rejectsCode(
+      executeMatch(req({ ...LOCAL_FIRST, mode: "live" }), { mixed: true, discover: live.discover }),
+      "LIVE_UNAVAILABLE",
+    );
+    const res = await executeMatch(req({ ...LOCAL_FIRST, mode: "live" }), {
+      mixed: true,
+      liveToken: "s3cret-token",
+      discover: live.discover,
+    });
+    assert.deepEqual(res.candidates.map((c) => c.id), ["live-b", "live-a"]);
+    assert.equal(res.meta.dataMode, "live");
+    assert.equal(res.meta.stage, "live");
+    assert.equal(res.meta.live, undefined);
+  });
+  assert.equal(live.calls(), 1);
 });

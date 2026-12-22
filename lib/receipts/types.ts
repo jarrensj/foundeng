@@ -175,6 +175,7 @@ export interface RawCandidate {
   handle: string;
   role: Role;
   mode: Mode;
+  pfp?: string | null;
   socials: Socials;
   topics: string[];
   sources: RawSource[];
@@ -220,14 +221,19 @@ export interface Candidate extends Prepared {
   score: number | null;
   overlap: string[];
 }
+export interface LiveMeta {
+  status: "ok" | "unavailable" | "timeout" | "failed" | "off";
+  count: number;
+}
 export interface MatchMeta {
   schemaVersion: "1";
   requestedMode: Mode;
-  dataMode: Mode;
-  stage: "preview" | "prepared" | "live";
+  dataMode: Mode | "mixed";
+  stage: "preview" | "prepared" | "live" | "mixed";
   dataVersion: string;
   intentStatus: "none" | "matched" | "unrecognized" | "no_match" | "live";
   message?: string;
+  live?: LiveMeta;
 }
 export interface MatchResponse {
   candidates: Candidate[];
@@ -255,4 +261,35 @@ export interface PreparedSnapshot {
   version: string;
   mode: "synthetic";
   candidates: Prepared[];
+}
+
+/**
+ * Body of POST /api/analyze: one specific person to check against the founder's search.
+ * `profile` is a public work URL (personal site, GitHub, portfolio, article) or a full name.
+ */
+export interface AnalyzeRequest {
+  profile: string;
+  role: Role;
+  intent: string;
+  interests: string[];
+  weights: Weights;
+}
+export interface FitMatch {
+  topic: string;
+  evidenceIds: Id[];
+}
+export interface AnalyzeFit {
+  matched: FitMatch[];
+  missing: string[];
+}
+export interface AnalyzeMeta {
+  schemaVersion: "1";
+  status: "ok" | "not_found" | "unsupported_source";
+  dataVersion: string;
+  message?: string;
+}
+export interface AnalyzeResponse {
+  candidate: Candidate | null;
+  fit: AnalyzeFit;
+  meta: AnalyzeMeta;
 }

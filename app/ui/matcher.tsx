@@ -2,11 +2,14 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { rank } from "@/lib/receipts/rank";
-import type { MatchResponse, Role, Weights } from "@/lib/receipts/types";
+import type { AnalyzeRequest, AnalyzeResponse, MatchResponse, Role, Weights } from "@/lib/receipts/types";
+import { AnalysisResult } from "./analysis-result";
+import type { Analysis } from "./analysis-result";
+import { AnalyzePanel } from "./analyze-panel";
 import { CandidateCard } from "./candidate-card";
 import { CandidateDrawer } from "./candidate-drawer";
 import type { DrawerSection } from "./candidate-drawer";
-import { ERRORS, statusLine } from "./copy";
+import { ERRORS, isXProfile, statusLine } from "./copy";
 import type { ErrorKey } from "./copy";
 import { useFlipList } from "./motion";
 import { SearchPanel } from "./search-panel";
@@ -69,7 +72,15 @@ export default function Matcher({ initial, initialQuery, initialWeights, topics 
   const shortlistedCount = candidates.filter((c) => shortlisted.has(c.id)).length;
   // Cards slide to their new place when a weight change re-ranks them.
   useFlipList(list, visible);
-  const selected = candidates.find((c) => c.id === selectedId) ?? null;
+  const [analysis, setAnalysis] = useState<Analysis | null>(null);
+  const analyzeSeq = useRef(0);
+  // Re-scored with the current weights, like every row in the list.
+  const analyzed = useMemo(() => {
+    const c = analysis?.state === "done" ? analysis.res.candidate : null;
+    return c ? rank([c], weights)[0] : null;
+  }, [analysis, weights]);
+  const selected =
+    candidates.find((c) => c.id === selectedId) ?? (analyzed?.id === selectedId ? analyzed : null);
   const dirty = JSON.stringify(query) !== JSON.stringify(resultQuery);
   const shortlistEmpty = shortlistOnly && candidates.length > 0 && visible.length === 0;
 
@@ -149,6 +160,40 @@ export default function Matcher({ initial, initialQuery, initialWeights, topics 
     }
   }
 
+  /**
+   * Check one pasted person against the search on screen. X links get a hint and no request:
+   * the API never reads X.
+   * @param profile a public profile link or a full name
+   */
+  async function analyze(profile: string) {
+    const id = ++analyzeSeq.current;
+    if (isXProfile(profile)) {
+      // TODO(backend): for an X handle, try the GitHub account with the same name and use it only if
+      // its profile links back to that X account (GitHub's social_accounts). That reads GitHub, never X.
+      setAnalysis({ state: "x", profile });
+      return;
+    }
+    setAnalysis({ state: "pending", profile });
+    try {
+      const body: AnalyzeRequest = { profile, ...query, weights };
+      const res = await fetch("/api/analyze", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const data: unknown = await res.json().catch(() => null);
+      if (id !== analyzeSeq.current) return;
+      if (!res.ok) {
+        // A bare 404 means this server has no /api/analyze route yet.
+        setAnalysis({ state: "error", profile, error: res.status === 404 && !data ? "LIVE_UNAVAILABLE" : errorCode(data) });
+        return;
+      }
+      setAnalysis({ state: "done", profile, res: data as AnalyzeResponse, query });
+    } catch {
+      if (id === analyzeSeq.current) setAnalysis({ state: "error", profile, error: "NETWORK" });
+    }
+  }
+
   return (
     <div className="grid gap-8 lg:grid-cols-[22rem_minmax(0,1fr)]">
       <aside className="space-y-6">
@@ -165,6 +210,7 @@ export default function Matcher({ initial, initialQuery, initialWeights, topics 
           dirty={dirty}
           onSubmit={search}
         />
+        <AnalyzePanel pending={analysis?.state === "pending"} onAnalyze={analyze} />
         <WeightsPanel weights={weights} onChange={setWeights} />
       </aside>
 
@@ -198,6 +244,24 @@ export default function Matcher({ initial, initialQuery, initialWeights, topics 
             <Notice tone="zinc">Your search changed. Press “Update matches” to refresh these results.</Notice>
           )}
         </div>
+
+        {analysis && (
+          <AnalysisResult
+            analysis={analysis}
+            candidate={analyzed}
+            stale={analysis.state === "done" && !sameQuery(analysis.query, query)}
+            onRecheck={() => analyze(analysis.profile)}
+            onOpen={(section) => {
+              if (!analyzed) return;
+              setSelectedId(analyzed.id);
+              setDrawerSection(section);
+            }}
+            onClear={() => {
+              analyzeSeq.current += 1;
+              setAnalysis(null);
+            }}
+          />
+        )}
 
         {candidates.length === 0 ? (
           <div className="mt-4 rounded-xl border border-dashed border-zinc-300 px-6 py-12 text-center dark:border-zinc-700">
@@ -253,6 +317,11 @@ export default function Matcher({ initial, initialQuery, initialWeights, topics 
       />
     </div>
   );
+}
+
+/** Whether two searches ask the same thing. Weights re-rank locally, so they don't count. */
+function sameQuery(a: Query, b: Query): boolean {
+  return a.role === b.role && a.intent === b.intent && a.interests.join("\n") === b.interests.join("\n");
 }
 
 /**
