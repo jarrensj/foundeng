@@ -104,7 +104,8 @@ export const ANALYZE_STATUS = {
  */
 export function isXProfile(profile: string): boolean {
   const t = profile.trim();
-  return /^@\w{1,15}$/.test(t) || /^(https?:\/\/)?((www|mobile)\.)?(x|twitter)\.com(\/|$)/i.test(t);
+  // A trailing dot ("x.com.") is the same host, so it counts too.
+  return /^@\w{1,15}$/.test(t) || /^(https?:\/\/)?((www|mobile)\.)?(x|twitter)\.com\.*(\/|$)/i.test(t);
 }
 
 /**
