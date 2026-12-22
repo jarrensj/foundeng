@@ -156,7 +156,7 @@ function urlKey(u: URL): string {
  * @param host - The URL host.
  * @returns True when the host is blocked.
  */
-function blockedHost(host: string): boolean {
+export function blockedHost(host: string): boolean {
   const h = host.toLowerCase();
   return BLOCKED_HOSTS.some((b) => h === b || h.endsWith(`.${b}`));
 }
@@ -530,7 +530,26 @@ export function buildQuery(req: DiscoveryRequest): string {
  * @throws LIVE_TIMEOUT when the provider does not answer in time.
  * @throws LIVE_FAILED on any other provider or response failure.
  */
-export const discoverLive: Discover = async (req) => {
+export const discoverLive: Discover = (req) => searchExa(buildQuery(req), req);
+
+/**
+ * Runs one Exa /search call with a caller query: 8s timeout, no retries.
+ * Results go through normalizeExa. Runs only when RECEIPTS_LIVE is "1" and
+ * EXA_API_KEY is set on the server.
+ * @param query - The query text.
+ * @param req - The discovery request used by normalizeExa.
+ * @param includeDomains - Hosts that results must come from. When set, the
+ * blocked hosts are not sent as excludeDomains.
+ * @returns Normalized live RawCandidates, possibly empty.
+ * @throws LIVE_UNAVAILABLE when live is not enabled, the key is missing, or the key is rejected.
+ * @throws LIVE_TIMEOUT when the provider does not answer in time.
+ * @throws LIVE_FAILED on any other provider or response failure.
+ */
+export async function searchExa(
+  query: string,
+  req: DiscoveryRequest,
+  includeDomains?: string[],
+): Promise<RawCandidate[]> {
   const key = process.env.EXA_API_KEY;
   if (process.env.RECEIPTS_LIVE !== "1" || !key)
     throw liveError("LIVE_UNAVAILABLE", "Live discovery is not enabled on this server");
@@ -541,10 +560,12 @@ export const discoverLive: Discover = async (req) => {
       method: "POST",
       headers: { "x-api-key": key, "content-type": "application/json" },
       body: JSON.stringify({
-        query: buildQuery(req),
+        query,
         type: "auto",
         numResults: 10,
-        excludeDomains: BLOCKED_HOSTS,
+        ...(includeDomains?.length
+          ? { includeDomains }
+          : { excludeDomains: BLOCKED_HOSTS }),
         contents: { text: true },
         outputSchema,
       }),
@@ -570,4 +591,4 @@ export const discoverLive: Discover = async (req) => {
     throw liveError("LIVE_FAILED", "Live discovery returned an invalid response");
   }
   return normalizeExa(raw, req);
-};
+}
