@@ -34,12 +34,13 @@ export const VERDICTS: Record<
   { label: string; className: string }
 > = {
   SHIPPED: {
-    label: "Shipped at last company",
+    // Company activity, not the person's: the backend can't prove they contributed.
+    label: "Company shipped during their tenure",
     className:
       "bg-emerald-50 text-emerald-800 ring-emerald-600/20 dark:bg-emerald-950 dark:text-emerald-300 dark:ring-emerald-400/20",
   },
   QUIET: {
-    label: "Quiet at last company",
+    label: "Company quiet during their tenure",
     className:
       "bg-amber-50 text-amber-800 ring-amber-600/20 dark:bg-amber-950 dark:text-amber-300 dark:ring-amber-400/20",
   },
