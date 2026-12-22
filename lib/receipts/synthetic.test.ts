@@ -193,6 +193,29 @@ test("Mara peer replies include each exclusion case", () => {
   assert.ok(authors.length > new Set(authors).size);
 });
 
+test("each hero has believable praise from distinct new authors on their own posts", () => {
+  const want: Record<string, string[]> = {
+    kai: ["kai:peer:1", "kai:peer:2"],
+    mara: ["mara:peer:4", "mara:peer:8"],
+    dani: ["dani:peer:2", "dani:peer:3"],
+  };
+  for (const c of buildSamples()) {
+    const praise = c.peers.filter((p) => p.kind === "generic");
+    assert.deepEqual(praise.map((p) => p.id), want[c.id], c.id);
+    const feedbackAuthors = new Set(c.peers.filter((p) => p.kind !== "generic").map((p) => p.authorId));
+    const authors = praise.map((p) => p.authorId);
+    assert.equal(new Set(authors).size, authors.length, c.id);
+    for (const p of praise) {
+      assert.ok(!feedbackAuthors.has(p.authorId), p.id);
+      assert.ok(c.posts.some((x) => x.id === p.postId), p.id);
+      assert.equal(p.coworker, false, p.id);
+      assert.ok(p.authorRole.length > 0, p.id);
+      const proof = c.sources.find((s) => s.id === p.evidenceId);
+      assert.deepEqual([proof?.url, proof?.at, proof?.excerpt], [null, p.at, p.comment], p.id);
+    }
+  }
+});
+
 test("edge fixtures derive their declared expectations", () => {
   const cases = buildEdgeCases();
   assert.ok(cases.length >= 4);

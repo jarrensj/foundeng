@@ -397,8 +397,9 @@ function addPeer(raw: RawCandidate, peer: RawPeer): void {
 }
 
 /**
- * Adds Kai's fictional employer window, company announcements and a forked
- * repository that must not count toward Kai's releases or ownership.
+ * Adds Kai's fictional employer window, company announcements, a forked
+ * repository that must not count toward Kai's releases or ownership, and two
+ * praise replies that never count as peer feedback.
  * @param raw Kai's base candidate.
  * @returns The same candidate.
  */
@@ -443,13 +444,37 @@ function enrichKai(raw: RawCandidate): RawCandidate {
     releaseId: "kai:release:fork:0",
     evidenceIds: ["kai:project:fork:0:proof"],
   });
+  addPeer(raw, {
+    id: "kai:peer:1",
+    authorId: "demo_peer_7",
+    authorRole: "Mobile engineer",
+    company: "Marrowfield Apps",
+    at: at(72),
+    postId: "kai:post:71",
+    comment: "Typed errors in a sync SDK, finally. Great API.",
+    kind: "generic",
+    coworker: false,
+    evidenceId: "kai:peer:1:proof",
+  });
+  addPeer(raw, {
+    id: "kai:peer:2",
+    authorId: "demo_peer_8",
+    authorRole: "Staff engineer",
+    company: "Pebblewick Data",
+    at: at(177),
+    postId: "kai:post:176",
+    comment: "Schema moves without a full resync is exactly what our offline app needed.",
+    kind: "generic",
+    coworker: false,
+    evidenceId: "kai:peer:2:proof",
+  });
   return raw;
 }
 
 /**
- * Adds Mara's peer replies on her day-187 post. Two replies qualify; the rest
- * cover the exclusion cases (duplicate author, generic, coworker, self,
- * unrelated post).
+ * Adds Mara's peer replies on her day-187 post. Two replies qualify and two
+ * generic replies become praise; the rest cover the exclusion cases
+ * (duplicate author, coworker, self, unrelated post).
  * @param raw Mara's base candidate.
  * @returns The same candidate.
  */
@@ -491,14 +516,16 @@ function enrichMara(raw: RawCandidate): RawCandidate {
       "Adding the fix notes in the next reply.", "specific_feedback", false),
     peer(7, "demo_peer_5", "Backend engineer", "Brackwater Infra", "external:post:1",
       "Which queue library does this use for retries?", "substantive_question", false),
+    peer(8, "demo_peer_9", "Site reliability engineer", "Ninebark Systems", heroId,
+      "This replay view is so clean. Wish every queue had this.", "generic", false),
   ];
   for (const r of replies) addPeer(raw, r);
   return raw;
 }
 
 /**
- * Adds Dani's fictional employer window with only a teaser (no release) and
- * one specific peer reply on the teardown post.
+ * Adds Dani's fictional employer window with only a teaser (no release), one
+ * specific peer reply on the teardown post and two praise replies.
  * @param raw Dani's base candidate.
  * @returns The same candidate.
  */
@@ -521,6 +548,30 @@ function enrichDani(raw: RawCandidate): RawCandidate {
     kind: "substantive_question",
     coworker: false,
     evidenceId: "dani:peer:1:proof",
+  });
+  addPeer(raw, {
+    id: "dani:peer:2",
+    authorId: "demo_peer_10",
+    authorRole: "Growth lead",
+    company: "Kestrelwick",
+    at: at(36),
+    postId: "dani:post:35",
+    comment: "Best onboarding teardown I've read this year.",
+    kind: "generic",
+    coworker: false,
+    evidenceId: "dani:peer:2:proof",
+  });
+  addPeer(raw, {
+    id: "dani:peer:3",
+    authorId: "demo_peer_11",
+    authorRole: "Product marketer",
+    company: "Bramblecast",
+    at: at(1),
+    postId: "dani:post:0",
+    comment: "That first email is tight. Stealing the subject line for our trial sequence.",
+    kind: "generic",
+    coworker: false,
+    evidenceId: "dani:peer:3:proof",
   });
   return raw;
 }
