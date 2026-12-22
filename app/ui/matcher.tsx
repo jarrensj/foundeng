@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { rank } from "@/lib/receipts/rank";
 import type { AnalyzeRequest, AnalyzeResponse, MatchResponse, Role, Weights } from "@/lib/receipts/types";
+import { AlertsPanel } from "./alerts-panel";
 import { AnalysisResult } from "./analysis-result";
 import type { Analysis } from "./analysis-result";
 import { AnalyzePanel } from "./analyze-panel";
@@ -27,9 +28,11 @@ type Props = {
   initialQuery: Query;
   initialWeights: Weights;
   topics: Record<Role, string[]>;
+  /** The server has Supabase and msgbubbles set up, so iMessage alerts can be offered. */
+  alertsEnabled?: boolean;
 };
 
-export default function Matcher({ initial, initialQuery, initialWeights, topics }: Props) {
+export default function Matcher({ initial, initialQuery, initialWeights, topics, alertsEnabled = false }: Props) {
   const [query, setQuery] = useState(initialQuery);
   const [weights, setWeights] = useState(initialWeights);
   const [result, setResult] = useState(initial);
@@ -213,6 +216,7 @@ export default function Matcher({ initial, initialQuery, initialWeights, topics 
           dirty={dirty}
           onSubmit={search}
         />
+        {alertsEnabled && <AlertsPanel query={query} />}
         <AnalyzePanel pending={analysis?.state === "pending"} onAnalyze={analyze} />
         <WeightsPanel weights={weights} onChange={setWeights} />
       </aside>

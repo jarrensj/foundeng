@@ -6,6 +6,7 @@ import type {
   Role,
   SignalKey,
 } from "@/lib/receipts/types";
+import type { AlertsErrorCode } from "@/lib/alerts/signup";
 import type { PRESETS } from "@/lib/receipts/rank";
 
 /**
@@ -78,6 +79,20 @@ export const ERRORS: Record<ErrorKey, string> = {
   LIVE_TIMEOUT: "Live search took too long to answer. Try again.",
   INTERNAL_ERROR: "The match service hit an error. Try again.",
   NETWORK: "Couldn't reach the match service. Check that the server is running.",
+};
+
+/** Messages for signing up for iMessage alerts (POST /api/alerts). */
+export const ALERT_ERRORS: Record<AlertsErrorCode | "NETWORK", string> = {
+  INVALID_REQUEST: "Describe what you're building or add a topic, and tick the box, then try again.",
+  INVALID_PHONE: "That doesn't look like a number we can text. Include the country code outside the US.",
+  TOO_MANY_ALERTS: "This number already has the most alerts it can. Stop one from a past text first.",
+  TRY_LATER: "Too many sign-ups right now. Try again in a little while.",
+  CANNOT_TEXT: "We can't text this number right now. Try another number.",
+  OPTED_OUT: "This number replied STOP to our texts. Text START to the number we text from, then try again.",
+  SEND_FAILED: "The confirmation text didn't go through, so nothing was saved. Try again.",
+  ALERTS_UNAVAILABLE: "Alerts aren't set up on this server yet.",
+  INTERNAL_ERROR: "Something went wrong saving your alert. Try again.",
+  NETWORK: "Couldn't reach the server. Check your connection.",
 };
 
 /** Messages for checking one pasted profile (POST /api/analyze). */
