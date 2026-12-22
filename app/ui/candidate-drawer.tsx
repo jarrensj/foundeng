@@ -13,9 +13,9 @@ type Props = {
   candidate: Candidate | null;
   /** Open scrolled to this section instead of the top. */
   section?: DrawerSection;
-  shortlisted: boolean;
+  isShortlisted: (id: string) => boolean;
   onClose: () => void;
-  onToggleShortlist: () => void;
+  onToggleShortlist: (id: string) => void;
 };
 
 const DRAWER_MS = 220;
@@ -28,7 +28,7 @@ function reducedMotion() {
 export function CandidateDrawer({
   candidate,
   section,
-  shortlisted,
+  isShortlisted,
   onClose,
   onToggleShortlist,
 }: Props) {
@@ -83,9 +83,9 @@ export function CandidateDrawer({
         <Body
           key={shown.id}
           c={shown}
-          shortlisted={shortlisted}
+          shortlisted={isShortlisted(shown.id)}
           onClose={() => ref.current?.close()}
-          onToggleShortlist={onToggleShortlist}
+          onToggleShortlist={() => onToggleShortlist(shown.id)}
         />
       )}
     </dialog>

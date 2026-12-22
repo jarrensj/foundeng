@@ -70,6 +70,7 @@ export default function Matcher({ initial, initialQuery, initialWeights, topics 
     [candidates, shortlistOnly, shortlisted],
   );
   const shortlistedCount = candidates.filter((c) => shortlisted.has(c.id)).length;
+  const total = candidates.length === 1 ? "1 candidate" : `${candidates.length} candidates`;
   // Cards slide to their new place when a weight change re-ranks them.
   useFlipList(list, visible);
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
@@ -218,7 +219,7 @@ export default function Matcher({ initial, initialQuery, initialWeights, topics 
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <h2 id="results-title" className="text-lg font-semibold">
-              {candidates.length === 1 ? "1 candidate" : `${candidates.length} candidates`}
+              {shortlistOnly ? `${visible.length} of ${total}` : total}
             </h2>
             <button
               ref={filterBtn}
@@ -311,9 +312,9 @@ export default function Matcher({ initial, initialQuery, initialWeights, topics 
       <CandidateDrawer
         candidate={selected}
         section={drawerSection}
-        shortlisted={selected ? shortlisted.has(selected.id) : false}
+        isShortlisted={(id) => shortlisted.has(id)}
         onClose={() => setSelectedId(null)}
-        onToggleShortlist={() => selected && toggleShortlist(selected.id)}
+        onToggleShortlist={toggleShortlist}
       />
     </div>
   );
