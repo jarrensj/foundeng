@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { norm } from "@/lib/receipts/rank";
 import type { Role } from "@/lib/receipts/types";
 import { ROLES } from "./copy";
 import type { Query } from "./matcher";
@@ -86,7 +87,8 @@ function Interests({
   const inputId = useId();
   const [draft, setDraft] = useState("");
   const full = values.length >= MAX_INTERESTS;
-  const has = (t: string) => values.some((v) => v.toLowerCase() === t.toLowerCase());
+  // Topics match the way the backend matches them: "local first" and "local-first" are one topic.
+  const has = (t: string) => values.some((v) => norm(v) === norm(t));
   const open = suggestions.filter((t) => !has(t));
 
   function add(raw: string) {
