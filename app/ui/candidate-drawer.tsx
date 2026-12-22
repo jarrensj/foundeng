@@ -1,28 +1,38 @@
 import { useEffect, useRef, useState } from "react";
 import { SIGNAL_KEYS } from "@/lib/receipts/types";
-import type { Candidate, EvidenceItem } from "@/lib/receipts/types";
-import { SIGNALS, formatDate } from "./copy";
+import type { Candidate, EvidenceItem, PeerReply } from "@/lib/receipts/types";
+import { PEER_KINDS, SIGNALS, formatDate } from "./copy";
 import { Avatar, VerdictTag } from "./candidate-card";
+import { PeerPost } from "./peer-post";
+
+/** A section the drawer can open scrolled to. */
+export type DrawerSection = "peers";
 
 type Props = {
   candidate: Candidate | null;
+  /** Open scrolled to this section instead of the top. */
+  section?: DrawerSection;
   onClose: () => void;
 };
 
 /** Right-hand drawer with everything behind one candidate's score. */
-export function CandidateDrawer({ candidate, onClose }: Props) {
+export function CandidateDrawer({ candidate, section, onClose }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
-    if (candidate && !dialog.open) dialog.showModal();
+    if (candidate && !dialog.open) {
+      dialog.showModal();
+      // Runs here, after showModal, because the dialog is display: none until then.
+      if (section === "peers") dialog.querySelector("#peer-feedback")?.scrollIntoView({ block: "start" });
+    }
     if (!candidate && dialog.open) dialog.close();
     document.documentElement.style.overflow = candidate ? "hidden" : "";
     return () => {
       document.documentElement.style.overflow = "";
     };
-  }, [candidate]);
+  }, [candidate, section]);
 
   return (
     <dialog
@@ -156,31 +166,8 @@ function Body({ c, onClose }: { c: Candidate; onClose: () => void }) {
           {c.github && <p className="mt-3 text-xs text-zinc-500">GitHub: {c.github}</p>}
         </Section>
 
-        <Section title={`Peer feedback (${c.vouches.n} ${c.vouches.n === 1 ? "person" : "people"})`}>
-          <p className="mb-2 text-xs text-zinc-500">
-            Replies from outside peers on their posts. This is not an endorsement.
-            {c.vouches.replies.length > 0 &&
-              c.vouches.n > c.vouches.replies.length &&
-              ` Showing ${c.vouches.replies.length}.`}
-          </p>
-          {c.vouches.replies.length === 0 ? (
-            <Empty>
-              {c.vouches.n === 0 ? "No outside peers have replied to their work yet." : "No replies to show."}
-            </Empty>
-          ) : (
-            <ul className="space-y-3">
-              {c.vouches.replies.map((r) => (
-                <li key={r.id} className="text-sm">
-                  <p className="text-xs text-zinc-500">
-                    {r.who}
-                    {r.co && `, ${r.co}`} · on {r.on}
-                  </p>
-                  <p className="mt-0.5">“{r.text}”</p>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Section>
+        <PeerFeedback c={c} />
+        {c.vouches.praise.length > 0 && <Praise c={c} />}
 
         {c.tweets.length > 0 && (
           <Section title="Standout posts">
@@ -326,9 +313,78 @@ function EvidenceRow({ e }: { e: EvidenceItem }) {
   );
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+/** Peer replies as post cards, with a filter per kind once there's more than one kind. */
+function PeerFeedback({ c }: { c: Candidate }) {
+  const { n, replies } = c.vouches;
+  const [kind, setKind] = useState<PeerReply["kind"] | "all">("all");
+  const kinds = [...new Set(replies.map((r) => r.kind))];
+  const shown = kind === "all" ? replies : replies.filter((r) => r.kind === kind);
+  const filters = [
+    ["all", "All", replies.length],
+    ...kinds.map((k) => [k, PEER_KINDS[k].plural, replies.filter((r) => r.kind === k).length] as const),
+  ] as const;
+
   return (
-    <section className="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-950">
+    <Section id="peer-feedback" title={`Peer feedback (${n} ${n === 1 ? "person" : "people"})`}>
+      <p className="mb-3 text-xs text-zinc-500">
+        Replies from outside peers on their posts. This is not an endorsement.
+        {/* TODO: add "Show all" once the API returns every counted reply. evidence.ts keeps two. */}
+        {replies.length > 0 && n > replies.length && ` Showing ${replies.length} of ${n}.`}
+      </p>
+      {kinds.length > 1 && (
+        <div role="group" aria-label="Filter replies by kind" className="mb-3 flex flex-wrap gap-1.5">
+          {filters.map(([key, label, count]) => (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={kind === key}
+              onClick={() => setKind(key)}
+              className="rounded-md border border-zinc-300 px-2 py-0.5 text-xs font-medium text-zinc-700 hover:border-zinc-500 aria-pressed:border-zinc-900 aria-pressed:bg-zinc-900 aria-pressed:text-white dark:border-zinc-700 dark:text-zinc-300 dark:aria-pressed:border-zinc-100 dark:aria-pressed:bg-zinc-100 dark:aria-pressed:text-zinc-900"
+            >
+              {label} <span className="tabular-nums opacity-70">{count}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {replies.length === 0 ? (
+        <Empty>{n === 0 ? "No questions or feedback from outside peers yet." : "No replies to show."}</Empty>
+      ) : (
+        <ul className="space-y-2">
+          {shown.map((r) => (
+            <li key={r.id}>
+              {/* evidence.ts lists the reply's own evidence first, then the post it replies to. */}
+              <PeerPost reply={r} proof={c.evidence[r.evidenceIds[0]]} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </Section>
+  );
+}
+
+/** Praise replies. The API keeps them apart from feedback: they never count toward n or the score. */
+function Praise({ c }: { c: Candidate }) {
+  const { praise } = c.vouches;
+  return (
+    <Section title={`Praise (${praise.length})`}>
+      <p className="mb-3 text-xs text-zinc-500">
+        Kind words from outside peers on their posts, shown as written. Who they are isn&apos;t
+        verified, and praise doesn&apos;t count toward the score.
+      </p>
+      <ul className="space-y-2">
+        {praise.map((r) => (
+          <li key={r.id}>
+            <PeerPost reply={r} proof={c.evidence[r.evidenceIds[0]]} />
+          </li>
+        ))}
+      </ul>
+    </Section>
+  );
+}
+
+function Section({ id, title, children }: { id?: string; title: string; children: React.ReactNode }) {
+  return (
+    <section id={id} className="scroll-mt-4 rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-950">
       <h3 className="mb-2 text-xs font-medium tracking-wide text-zinc-500 uppercase">{title}</h3>
       {children}
     </section>
