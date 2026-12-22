@@ -87,3 +87,21 @@ export function statusLine(meta: MatchMeta, role: Role): string {
       return `Everyone in the ${ROLES[role].toLowerCase()} pool.`;
   }
 }
+
+const dateFormat = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+/**
+ * Format an ISO date for display; the backend may send null.
+ * @param iso ISO 8601 string or null
+ * @returns e.g. "Dec 20, 2026", or "Undated"
+ */
+export function formatDate(iso: string | null): string {
+  if (!iso) return "Undated";
+  const t = Date.parse(iso);
+  return Number.isNaN(t) ? "Undated" : dateFormat.format(t);
+}

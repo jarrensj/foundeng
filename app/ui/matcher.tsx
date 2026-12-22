@@ -4,6 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import { rank } from "@/lib/receipts/rank";
 import type { MatchResponse, Role, Weights } from "@/lib/receipts/types";
 import { CandidateCard } from "./candidate-card";
+import { CandidateDrawer } from "./candidate-drawer";
 import { ERRORS, statusLine } from "./copy";
 import type { ErrorKey } from "./copy";
 import { SearchPanel } from "./search-panel";
@@ -30,9 +31,11 @@ export default function Matcher({ initial, initialQuery, initialWeights, topics 
   const [resultQuery, setResultQuery] = useState(initialQuery);
   const [error, setError] = useState<ErrorKey | null>(null);
   const [pending, setPending] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const latest = useRef(0);
 
   const candidates = useMemo(() => rank(result.candidates, weights), [result.candidates, weights]);
+  const selected = candidates.find((c) => c.id === selectedId) ?? null;
   const simulated = result.meta.stage !== "live";
   const dirty = JSON.stringify(query) !== JSON.stringify(resultQuery);
 
@@ -111,12 +114,19 @@ export default function Matcher({ initial, initialQuery, initialWeights, topics 
           <ol className={`mt-4 space-y-3 transition-opacity ${pending ? "opacity-50" : ""}`}>
             {candidates.map((c, i) => (
               <li key={c.id}>
-                <CandidateCard candidate={c} position={i + 1} simulated={simulated} />
+                <CandidateCard
+                  candidate={c}
+                  position={i + 1}
+                  simulated={simulated}
+                  onOpen={() => setSelectedId(c.id)}
+                />
               </li>
             ))}
           </ol>
         )}
       </section>
+
+      <CandidateDrawer candidate={selected} simulated={simulated} onClose={() => setSelectedId(null)} />
     </div>
   );
 }
