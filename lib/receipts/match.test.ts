@@ -6,7 +6,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { executeMatch, loadSnapshot, MatchError, parseRequest } from "./match";
-import type { MatchRequest, Weights } from "./types";
+import type { MatchRequest, RawCandidate, Weights } from "./types";
 import prepared from "./prepared.json";
 import { PREVIEW } from "./preview";
 
@@ -393,4 +393,67 @@ test("loadSnapshot falls back to preview on a broken envelope or row", () => {
     assert.equal(pool.version, "preview-v1");
     assert.equal(pool.items, PREVIEW);
   }
+});
+
+/**
+ * Build a live raw candidate with one cited project.
+ * @param id candidate ID
+ * @param owned whether the project counts as owned shipped work
+ * @returns a live RawCandidate
+ */
+function liveRaw(id: string, owned: boolean): RawCandidate {
+  const src = id + ":src:0";
+  return {
+    id,
+    name: "Example " + id,
+    handle: "Example " + id,
+    role: "eng",
+    mode: "live",
+    socials: { x: null, github: null, site: null },
+    topics: ["devtools"],
+    sources: [
+      {
+        id: src,
+        source: "Web",
+        at: null,
+        excerpt: "Example " + id + " maintains the sync library.",
+        url: "https://example.com/" + id,
+      },
+    ],
+    posts: [],
+    projects: [
+      {
+        id: id + ":project:0",
+        title: "Sync library",
+        type: "repository",
+        at: null,
+        owner: owned,
+        original: owned,
+        shipped: owned,
+        releaseId: null,
+        evidenceIds: [src],
+      },
+    ],
+    employment: null,
+    employmentKnown: false,
+    companyPosts: [],
+    peers: [],
+    ownGitHubSummary: null,
+    observedCoverage: { resilience: false, launches: false, online: false, ownership: owned },
+    window: null,
+  };
+}
+
+test("live keeps provider order and sets scores without sorting", async () => {
+  await withLive(ON, async () => {
+    throw new Error("fetch must not run");
+  }, async () => {
+    const res = await executeMatch(req({ mode: "live" }), {
+      discover: async () => [liveRaw("live-b", false), liveRaw("live-a", true)],
+    });
+    assert.deepEqual(res.candidates.map((c) => c.id), ["live-b", "live-a"]);
+    assert.equal(res.candidates[0].score, null);
+    assert.equal(typeof res.candidates[1].score, "number");
+    assert.equal(res.candidates[1].score, 25);
+  });
 });
