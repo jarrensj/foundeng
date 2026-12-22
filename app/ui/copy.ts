@@ -5,6 +5,7 @@ import type {
   Role,
   SignalKey,
 } from "@/lib/receipts/types";
+import type { PRESETS } from "@/lib/receipts/rank";
 
 /** Plain-language names for each signal, matching how the backend counts it. */
 export const SIGNALS: Record<SignalKey, { label: string; hint: string }> = {
@@ -15,6 +16,12 @@ export const SIGNALS: Record<SignalKey, { label: string; hint: string }> = {
   launches: { label: "Launches", hint: "Distinct releases of their own projects" },
   online: { label: "Building in public", hint: "Days with demo or work posts" },
   ownership: { label: "Ownership", hint: "Shipped original projects they own" },
+};
+
+export const PRESET_LABELS: Record<keyof typeof PRESETS, string> = {
+  balanced: "Balanced",
+  "grit-max": "Grit",
+  "launch-proven": "Launch-proven",
 };
 
 export const ROLES: Record<Role, string> = {

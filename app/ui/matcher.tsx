@@ -1,13 +1,15 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { rank } from "@/lib/receipts/rank";
 import type { MatchResponse, Role, Weights } from "@/lib/receipts/types";
 import { CandidateCard } from "./candidate-card";
 import { ERRORS, statusLine } from "./copy";
 import type { ErrorKey } from "./copy";
 import { SearchPanel } from "./search-panel";
+import { WeightsPanel } from "./weights-panel";
 
-/** The fields that need a server round trip. */
+/** The fields that need a server round trip. Weights re-rank locally. */
 export type Query = {
   role: Role;
   intent: string;
@@ -17,19 +19,20 @@ export type Query = {
 type Props = {
   initial: MatchResponse;
   initialQuery: Query;
-  weights: Weights;
+  initialWeights: Weights;
   topics: Record<Role, string[]>;
 };
 
-export default function Matcher({ initial, initialQuery, weights, topics }: Props) {
+export default function Matcher({ initial, initialQuery, initialWeights, topics }: Props) {
   const [query, setQuery] = useState(initialQuery);
+  const [weights, setWeights] = useState(initialWeights);
   const [result, setResult] = useState(initial);
   const [resultQuery, setResultQuery] = useState(initialQuery);
   const [error, setError] = useState<ErrorKey | null>(null);
   const [pending, setPending] = useState(false);
   const latest = useRef(0);
 
-  const candidates = result.candidates;
+  const candidates = useMemo(() => rank(result.candidates, weights), [result.candidates, weights]);
   const simulated = result.meta.stage !== "live";
   const dirty = JSON.stringify(query) !== JSON.stringify(resultQuery);
 
@@ -73,6 +76,7 @@ export default function Matcher({ initial, initialQuery, weights, topics }: Prop
           dirty={dirty}
           onSubmit={search}
         />
+        <WeightsPanel weights={weights} onChange={setWeights} />
       </aside>
 
       <section aria-labelledby="results-title" aria-busy={pending} className="min-w-0">
