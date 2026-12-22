@@ -12,6 +12,17 @@
   --font-mono: var(--font-geist-mono);
 }
 
+@theme {
+  /* Signal bars fill from empty when a card first appears. */
+  --animate-bar-fill: bar-fill 700ms cubic-bezier(0.2, 0, 0, 1) backwards;
+
+  @keyframes bar-fill {
+    from {
+      width: 0;
+    }
+  }
+}
+
 @media (prefers-color-scheme: dark) {
   :root {
     --background: #0a0a0a;

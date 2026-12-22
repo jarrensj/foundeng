@@ -7,6 +7,7 @@ import { CandidateCard } from "./candidate-card";
 import { CandidateDrawer } from "./candidate-drawer";
 import { ERRORS, statusLine } from "./copy";
 import type { ErrorKey } from "./copy";
+import { useFlipList } from "./motion";
 import { SearchPanel } from "./search-panel";
 import { WeightsPanel } from "./weights-panel";
 
@@ -33,8 +34,11 @@ export default function Matcher({ initial, initialQuery, initialWeights, topics 
   const [pending, setPending] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const latest = useRef(0);
+  const list = useRef<HTMLOListElement>(null);
 
   const candidates = useMemo(() => rank(result.candidates, weights), [result.candidates, weights]);
+  // Cards slide to their new place when a weight change re-ranks them.
+  useFlipList(list, candidates);
   const selected = candidates.find((c) => c.id === selectedId) ?? null;
   const dirty = JSON.stringify(query) !== JSON.stringify(resultQuery);
 
@@ -110,9 +114,9 @@ export default function Matcher({ initial, initialQuery, initialWeights, topics 
             </p>
           </div>
         ) : (
-          <ol className={`mt-4 space-y-3 transition-opacity ${pending ? "opacity-50" : ""}`}>
+          <ol ref={list} className={`relative mt-4 space-y-3 transition-opacity ${pending ? "opacity-50" : ""}`}>
             {candidates.map((c, i) => (
-              <li key={c.id}>
+              <li key={c.id} data-key={c.id}>
                 <CandidateCard
                   candidate={c}
                   position={i + 1}
