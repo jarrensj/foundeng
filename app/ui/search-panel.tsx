@@ -89,12 +89,19 @@ function Interests({
   const full = values.length >= MAX_INTERESTS;
   // Topics match the way the backend matches them: "local first" and "local-first" are one topic.
   const has = (t: string) => values.some((v) => norm(v) === norm(t));
-  const open = suggestions.filter((t) => !has(t));
 
   function add(raw: string) {
     const t = raw.trim().slice(0, MAX_INTEREST_LENGTH);
     if (t && !full && !has(t)) onChange([...values, t]);
     setDraft("");
+  }
+
+  function toggle(topic: string) {
+    if (has(topic)) {
+      onChange(values.filter((v) => norm(v) !== norm(topic)));
+      return;
+    }
+    add(topic);
   }
 
   return (
@@ -142,22 +149,63 @@ function Interests({
           className="min-w-24 flex-1 bg-transparent py-0.5 text-sm placeholder:text-zinc-400 focus:outline-none disabled:cursor-not-allowed dark:placeholder:text-zinc-500"
         />
       </div>
-      {open.length > 0 && !full && (
+      {suggestions.length > 0 && (
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
           <span className="text-xs text-zinc-500">Try:</span>
-          {open.map((t) => (
-            <button
-              key={t}
-              type="button"
-              onClick={() => add(t)}
-              className="rounded-md border border-dashed border-zinc-300 px-2 py-0.5 text-xs text-zinc-600 hover:border-zinc-500 hover:text-zinc-900 dark:border-zinc-700 dark:text-zinc-400 dark:hover:border-zinc-500 dark:hover:text-zinc-100"
-            >
-              + {t}
-            </button>
-          ))}
+          {suggestions.map((t) => {
+            const pressed = has(t);
+            return (
+              <button
+                key={t}
+                type="button"
+                aria-pressed={pressed}
+                disabled={!pressed && full}
+                onClick={() => toggle(t)}
+                className="inline-flex items-center gap-1 rounded-md border border-dashed border-zinc-300 px-2 py-0.5 text-xs text-zinc-600 transition-[color,background-color,border-color,opacity] duration-200 hover:border-zinc-500 hover:text-zinc-900 disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none aria-pressed:border-solid aria-pressed:border-zinc-900 aria-pressed:bg-zinc-900 aria-pressed:text-white dark:border-zinc-700 dark:text-zinc-400 dark:hover:border-zinc-500 dark:hover:text-zinc-100 dark:aria-pressed:border-zinc-100 dark:aria-pressed:bg-zinc-100 dark:aria-pressed:text-zinc-900"
+              >
+                <TopicMark pressed={pressed} />
+                {t}
+              </button>
+            );
+          })}
         </div>
       )}
     </div>
+  );
+}
+
+/** Plus scales and rotates out while the check scales in; reduced motion swaps them in place. */
+function TopicMark({ pressed }: { pressed: boolean }) {
+  const motion =
+    "col-start-1 row-start-1 size-3 transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none motion-reduce:transform-none";
+  return (
+    <span className="relative inline-grid size-3 shrink-0 place-items-center overflow-hidden" aria-hidden>
+      <svg
+        viewBox="0 0 12 12"
+        className={`${motion} ${pressed ? "rotate-90 scale-50 opacity-0" : "rotate-0 scale-100 opacity-100"}`}
+      >
+        <path
+          d="M6 2.25v7.5M2.25 6h7.5"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+        />
+      </svg>
+      <svg
+        viewBox="0 0 12 12"
+        className={`${motion} ${pressed ? "scale-100 opacity-100" : "scale-50 opacity-0"}`}
+      >
+        <path
+          d="M2.4 6.2 4.8 8.6 9.6 3.4"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    </span>
   );
 }
 
