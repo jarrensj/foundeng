@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { DrawerSection } from "./candidate-drawer";
 import { SIGNALS, VERDICTS } from "./copy";
 import { useTweenedNumber } from "./motion";
+import { PixelAvatar } from "./pixel-avatar";
 
 type Props = {
   candidate: Candidate;
@@ -19,7 +20,7 @@ export function CandidateCard({ candidate: c, position, onOpen }: Props) {
   return (
     <article className="group relative rounded-xl border border-zinc-200 bg-white p-5 transition hover:border-zinc-400 hover:shadow-sm has-[h3_button:focus-visible]:outline-2 has-[h3_button:focus-visible]:outline-offset-2 has-[h3_button:focus-visible]:outline-zinc-900 dark:border-zinc-800 dark:bg-zinc-950 dark:hover:border-zinc-600 dark:has-[h3_button:focus-visible]:outline-zinc-100">
       <div className="flex items-start gap-4">
-        <Avatar name={c.name} pfp={c.pfp} />
+        <Avatar seed={c.id} pfp={c.pfp} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <h3 className="font-semibold">
@@ -144,36 +145,29 @@ function Score({ score, position }: { score: number | null; position: number }) 
   );
 }
 
+/**
+ * Their photo when there is one, otherwise a pixel avatar generated from their id.
+ * A photo that fails to load falls back to the pixel avatar too.
+ */
 export function Avatar({
-  name,
+  seed,
   pfp,
   size = "md",
 }: {
-  name: string;
+  /** A stable id for the person, so they keep the same avatar everywhere. */
+  seed: string;
   pfp: string | null;
   size?: "md" | "lg";
 }) {
-  const box = size === "lg" ? "size-12 text-base" : "size-10 text-sm";
-  if (pfp)
+  const [failed, setFailed] = useState<string | null>(null);
+  const box = size === "lg" ? "size-12" : "size-10";
+  if (pfp && failed !== pfp)
     return (
       // Avatars come from arbitrary hosts, so next/image remote patterns don't fit.
       // eslint-disable-next-line @next/next/no-img-element
-      <img src={pfp} alt="" className={`${box} shrink-0 rounded-full object-cover`} />
+      <img src={pfp} alt="" onError={() => setFailed(pfp)} className={`${box} shrink-0 rounded-full object-cover`} />
     );
-  const initials = name
-    .split(/\s+/)
-    .map((p) => p[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
-  return (
-    <span
-      aria-hidden
-      className={`${box} flex shrink-0 items-center justify-center rounded-full bg-zinc-100 font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300`}
-    >
-      {initials}
-    </span>
-  );
+  return <PixelAvatar seed={seed} className={box} />;
 }
 
 export function VerdictTag({ verdict }: { verdict: Candidate["company"]["verdict"] }) {
