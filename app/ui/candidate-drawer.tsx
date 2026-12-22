@@ -341,21 +341,104 @@ function Empty({ children }: { children: React.ReactNode }) {
 
 function CopyButton({ text }: { text: string }) {
   const [copied, setCopied] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timer.current !== null) clearTimeout(timer.current);
+    };
+  }, []);
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      // Clipboard can be blocked; stay on Copy and leave the text selectable below.
+      return;
+    }
+    setCopied(true);
+    if (timer.current !== null) clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      setCopied(false);
+      timer.current = null;
+    }, 1500);
+  }
+
   return (
     <button
       type="button"
-      onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(text);
-          setCopied(true);
-          setTimeout(() => setCopied(false), 1500);
-        } catch {
-          // Clipboard can be blocked; the text stays selectable below.
-        }
-      }}
-      className="shrink-0 rounded-md border border-zinc-300 px-2.5 py-1 text-xs font-medium hover:border-zinc-500 dark:border-zinc-700 dark:hover:border-zinc-500"
+      onClick={copy}
+      aria-label={copied ? "Copied" : "Copy draft message"}
+      className="relative shrink-0 overflow-hidden rounded-md border border-zinc-300 px-2.5 py-1 text-xs font-medium hover:border-zinc-500 dark:border-zinc-700 dark:hover:border-zinc-500"
     >
-      {copied ? "Copied" : "Copy"}
+      {/* Invisible sizer keeps the button width stable while the labels swap. */}
+      <span className="invisible inline-flex items-center gap-1" aria-hidden>
+        <CopyCheckIcon />
+        Copied
+      </span>
+      <span
+        aria-hidden
+        className={`absolute inset-0 inline-flex items-center justify-center gap-1 transition duration-200 ease-out motion-reduce:transition-none ${
+          copied
+            ? "-translate-y-full opacity-0 motion-reduce:translate-y-0"
+            : "translate-y-0 opacity-100"
+        }`}
+      >
+        <CopyIcon />
+        Copy
+      </span>
+      <span
+        aria-hidden
+        className={`absolute inset-0 inline-flex items-center justify-center gap-1 transition duration-200 ease-out motion-reduce:transition-none ${
+          copied
+            ? "translate-y-0 opacity-100"
+            : "translate-y-full opacity-0 motion-reduce:translate-y-0"
+        }`}
+      >
+        <CopyCheckIcon />
+        Copied
+      </span>
+      <span className="sr-only" aria-live="polite">
+        {copied ? "Copied" : ""}
+      </span>
     </button>
+  );
+}
+
+function CopyIcon() {
+  return (
+    <svg viewBox="0 0 20 20" className="size-3.5" aria-hidden>
+      <rect
+        x="7"
+        y="7"
+        width="9"
+        height="9"
+        rx="1.5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+      />
+      <path
+        d="M13 7V5.5A1.5 1.5 0 0 0 11.5 4h-6A1.5 1.5 0 0 0 4 5.5v6A1.5 1.5 0 0 0 5.5 13H7"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+      />
+    </svg>
+  );
+}
+
+function CopyCheckIcon() {
+  return (
+    <svg viewBox="0 0 20 20" className="size-3.5" aria-hidden>
+      <path
+        d="M4.5 10.5 8 14l7.5-8"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }
