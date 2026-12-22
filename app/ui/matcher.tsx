@@ -5,6 +5,7 @@ import { rank } from "@/lib/receipts/rank";
 import type { MatchResponse, Role, Weights } from "@/lib/receipts/types";
 import { CandidateCard } from "./candidate-card";
 import { CandidateDrawer } from "./candidate-drawer";
+import type { DrawerSection } from "./candidate-drawer";
 import { ERRORS, statusLine } from "./copy";
 import type { ErrorKey } from "./copy";
 import { useFlipList } from "./motion";
@@ -33,6 +34,7 @@ export default function Matcher({ initial, initialQuery, initialWeights, topics 
   const [error, setError] = useState<ErrorKey | null>(null);
   const [pending, setPending] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [drawerSection, setDrawerSection] = useState<DrawerSection>();
   const latest = useRef(0);
   const list = useRef<HTMLOListElement>(null);
 
@@ -120,7 +122,10 @@ export default function Matcher({ initial, initialQuery, initialWeights, topics 
                 <CandidateCard
                   candidate={c}
                   position={i + 1}
-                  onOpen={() => setSelectedId(c.id)}
+                  onOpen={(section) => {
+                    setSelectedId(c.id);
+                    setDrawerSection(section);
+                  }}
                 />
               </li>
             ))}
@@ -128,7 +133,7 @@ export default function Matcher({ initial, initialQuery, initialWeights, topics 
         )}
       </section>
 
-      <CandidateDrawer candidate={selected} onClose={() => setSelectedId(null)} />
+      <CandidateDrawer candidate={selected} section={drawerSection} onClose={() => setSelectedId(null)} />
     </div>
   );
 }
