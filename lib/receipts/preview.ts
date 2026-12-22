@@ -12,6 +12,7 @@ import type {
   SignalRefs,
 } from "./types";
 import { SIGNAL_KEYS } from "./types";
+import { SAMPLE_PFP } from "./synthetic";
 
 const date = "2026-12-20T12:00:00Z";
 const covered = {
@@ -67,7 +68,7 @@ function row(
     handle,
     role,
     mode: "synthetic",
-    pfp: null,
+    pfp: SAMPLE_PFP[id] ?? null,
     socials: noSocials,
     topics,
     headline,

@@ -8,6 +8,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { clip, extract, longestRun, validatePrepared } from "./evidence";
 import { template } from "./copy";
+import { PREVIEW } from "./preview";
 import { SIGNAL_KEYS } from "./types";
 import { buildEdgeCases, buildExtendedSamples, buildSamples } from "./synthetic";
 import type { Prepared, RawCandidate, RawPeer, Role } from "./types";
@@ -487,4 +488,23 @@ test("A3 samples: golden vectors on heroes and every extended row validates", ()
   const k = extract(buildSamples().find((r) => r.id === "kai")!);
   assert.equal(k.company.verdict, "SHIPPED");
   assert.equal(k.signalDetails.launches.observed, 4);
+});
+
+test("pfp: sample rows carry their avatar file; live rows never get one", () => {
+  const want: Record<string, string | null> = {
+    kai: "/avatars/8159657.jpg",
+    mara: "/avatars/4350178.jpg",
+    dani: "/avatars/7562313.jpg",
+    ines: null,
+    ren: "/avatars/6652928.jpg",
+    tomas: "/avatars/7322232.jpg",
+    yara: null,
+  };
+  assert.deepEqual(
+    Object.fromEntries(buildExtendedSamples().map((raw) => [raw.id, extract(raw).pfp])),
+    want,
+  );
+  const live: RawCandidate = { ...kai(), id: "live:kai", mode: "live", pfp: "/avatars/8159657.jpg" };
+  assert.equal(extract(live).pfp, null);
+  for (const row of PREVIEW) assert.equal(row.pfp, want[row.id]);
 });

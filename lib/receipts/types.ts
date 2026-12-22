@@ -175,6 +175,7 @@ export interface RawCandidate {
   handle: string;
   role: Role;
   mode: Mode;
+  pfp?: string | null;
   socials: Socials;
   topics: string[];
   sources: RawSource[];

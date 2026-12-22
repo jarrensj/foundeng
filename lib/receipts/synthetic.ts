@@ -25,6 +25,13 @@ const FROM = END - 200 * DAY;
 
 export const WINDOW_FROM = new Date(FROM).toISOString();
 export const WINDOW_UNTIL = new Date(END).toISOString();
+export const SAMPLE_PFP: Partial<Record<string, string>> = {
+  kai: "/avatars/8159657.jpg",
+  mara: "/avatars/4350178.jpg",
+  dani: "/avatars/7562313.jpg",
+  ren: "/avatars/6652928.jpg",
+  tomas: "/avatars/7322232.jpg",
+};
 export const SAMPLE_WINDOW = {
   from: WINDOW_FROM,
   until: WINDOW_UNTIL,
@@ -357,6 +364,7 @@ function build(s: Scenario): RawCandidate {
     handle: s.handle,
     role: s.role,
     mode: "synthetic",
+    pfp: SAMPLE_PFP[s.id] ?? null,
     socials: { x: null, github: null, site: null },
     topics: s.topics,
     sources,
