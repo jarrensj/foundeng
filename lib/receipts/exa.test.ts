@@ -112,41 +112,93 @@ test("valid result normalizes to one live RawCandidate with unknown coverage", (
   assert.equal(c.window, null);
 });
 
-test("mismatched excerpt is dropped", () => {
-  const out = normalizeExa(
-    body([person({ excerpt: "Ada single-handedly scaled sync to ten million users worldwide." })]),
-    REQ,
-  );
-  assert.deepEqual(out, []);
+test("paraphrased excerpt passes with a real page snippet, never the paraphrase", () => {
+  const paraphrase = "Ada single-handedly scaled sync to ten million users worldwide.";
+  const out = normalizeExa(body([person({ excerpt: paraphrase, attribution: "" })]), REQ);
+  assert.equal(out.length, 1);
+  const excerpt = out[0].sources[0].excerpt;
+  assert.notEqual(excerpt, paraphrase);
+  assert.ok(excerpt.includes("Ada Example"));
+  assert.ok(PAGE_TEXT.replace(/\s+/g, " ").includes(excerpt));
+  assert.ok(excerpt.length <= 240);
 });
 
-test("missing attribution is dropped", () => {
-  assert.deepEqual(normalizeExa(body([person({ attribution: "" })]), REQ), []);
-  assert.deepEqual(
-    normalizeExa(body([person({ attribution: "Maintained by Grace Other." })]), REQ),
-    [],
-  );
-  assert.deepEqual(
-    normalizeExa(body([person({ name: "Grace Other", attribution: "Built and maintained by Ada Example." })]), REQ),
-    [],
-  );
+test("a highlight that names the person is used as the excerpt", () => {
+  const pages = [
+    {
+      url: "https://example.com/replay-debugger",
+      title: "Replay Debugger",
+      text: "",
+      highlights: ["Ada Example wrote the replay debugger for offline sync."],
+    },
+  ];
+  const out = normalizeExa(body([person({ excerpt: "A paraphrase from the model." })], pages), REQ);
+  assert.equal(out.length, 1);
+  assert.equal(out[0].sources[0].excerpt, "Ada Example wrote the replay debugger for offline sync.");
 });
 
-test("page author metadata counts as attribution", () => {
+test("name absent from the page is rejected", () => {
+  assert.deepEqual(normalizeExa(body([person({ name: "Grace Other" })]), REQ), []);
+  assert.deepEqual(normalizeExa(body([person({ name: "Ada" + "pter" })]), REQ), []);
+});
+
+test("company or generic names are rejected even when on the page", () => {
+  const text = "Acme Labs Inc ships the replay debugger. Unknown author. Ada Example helped.";
+  const pages = [{ url: "https://example.com/replay-debugger", title: "Replay", text }];
+  for (const name of ["Acme Labs Inc", "Unknown", "", "The replay debugger"])
+    assert.deepEqual(normalizeExa(body([person({ name })], pages), REQ), [], name);
+  assert.equal(normalizeExa(body([person()], pages), REQ).length, 1);
+});
+
+test("page author metadata ties the name to the page", () => {
   const pages = [
     {
       url: "https://example.com/replay-debugger",
       title: "Replay Debugger",
       author: "Ada Example",
-      text: PAGE_TEXT.replace("Built and maintained by Ada Example.", ""),
+      text: "The replay debugger records every sync attempt so a duplicate retry can be isolated.",
     },
   ];
-  const out = normalizeExa(body([person({ attribution: "" })], pages), REQ);
+  const out = normalizeExa(body([person({ attribution: "", excerpt: "paraphrase" })], pages), REQ);
   assert.equal(out.length, 1);
   assert.equal(out[0].sources[0].at, null);
+  assert.ok(pages[0].text.startsWith(out[0].sources[0].excerpt));
 });
 
-test("work URL not among retrieved pages is dropped", () => {
+test("GitHub owner in the work URL matching the profile handle ties the name", () => {
+  const pages = [
+    {
+      url: "https://github.com/adaex/replay",
+      title: "adaex/replay",
+      text: "replay: a local-first sync debugger that records retries.",
+    },
+  ];
+  const out = normalizeExa(
+    body(
+      [
+        person({
+          work_url: "https://github.com/adaex/replay/",
+          profile_url: "https://github.com/adaex",
+          excerpt: "Ada built a sync debugger.",
+        }),
+      ],
+      pages,
+    ),
+    REQ,
+  );
+  assert.equal(out.length, 1);
+  assert.equal(out[0].socials.site, "https://github.com/adaex");
+  assert.equal(out[0].sources[0].source, "GitHub");
+  assert.equal(out[0].sources[0].excerpt, pages[0].text);
+  assert.equal(out[0].projects[0].type, "repository");
+  const other = normalizeExa(
+    body([person({ work_url: "https://github.com/adaex/replay", profile_url: "https://github.com/someone" })], pages),
+    REQ,
+  );
+  assert.deepEqual(other, []);
+});
+
+test("work URL not among retrieved pages is rejected", () => {
   const out = normalizeExa(
     body([person({ work_url: "https://example.com/guessed-url" })]),
     REQ,
@@ -154,12 +206,31 @@ test("work URL not among retrieved pages is dropped", () => {
   assert.deepEqual(out, []);
 });
 
-test("duplicate work URL keeps only the first item", () => {
+test("work URL matches a returned page across www, scheme and trailing slash", () => {
   const out = normalizeExa(
-    body([person(), person({ work_url: "https://example.com/replay-debugger/", name: "Ada Example" })]),
+    body([person({ work_url: "http://www.example.com/replay-debugger/" })]),
     REQ,
   );
   assert.equal(out.length, 1);
+  assert.equal(out[0].sources[0].url, "https://example.com/replay-debugger");
+});
+
+test("duplicate work URLs and duplicate people are deduped", () => {
+  const sameWork = normalizeExa(
+    body([person(), person({ work_url: "https://www.example.com/replay-debugger/" })]),
+    REQ,
+  );
+  assert.equal(sameWork.length, 1);
+  const pages = [
+    { url: "https://example.com/replay-debugger", title: "Replay", text: PAGE_TEXT },
+    { url: "https://example.com/other-work", title: "Other", text: "Ada Example also wrote this sync note." },
+  ];
+  const samePerson = normalizeExa(
+    body([person(), person({ work_url: "https://example.com/other-work", profile_url: "" })], pages),
+    REQ,
+  );
+  assert.equal(samePerson.length, 1);
+  assert.equal(samePerson[0].sources[0].url, "https://example.com/replay-debugger");
 });
 
 test("unverified profile URL is not exposed", () => {
@@ -193,7 +264,7 @@ test("more than five supported results are capped at five", () => {
   const people = [];
   const results = [];
   for (let i = 0; i < 7; i++) {
-    const name = `Author ${i}`;
+    const name = ["Ada", "Bea", "Cyd", "Dov", "Eli", "Fay", "Gus"][i] + " Example";
     const url = `https://example.com/work-${i}`;
     const excerpt = `Work item ${i} replays every sync attempt for offline debugging.`;
     people.push(
@@ -205,7 +276,7 @@ test("more than five supported results are capped at five", () => {
   assert.equal(out.length, 5);
   assert.deepEqual(
     out.map((c) => c.name),
-    ["Author 0", "Author 1", "Author 2", "Author 3", "Author 4"],
+    ["Ada Example", "Bea Example", "Cyd Example", "Dov Example", "Eli Example"],
   );
   assert.equal(normalizeExa(body(people, results), { ...REQ, limit: 2 }).length, 2);
 });
