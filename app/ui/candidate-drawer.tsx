@@ -207,7 +207,7 @@ function Body({ c, onClose }: { c: Candidate; onClose: () => void }) {
           </Section>
         )}
 
-        <Section title={`Evidence (${cited.length || Object.keys(c.evidence).length})`}>
+        <Section title={`Evidence (${cited.length || Math.min(Object.keys(c.evidence).length, 6)})`}>
           <EvidenceList c={c} cited={cited} />
         </Section>
 
