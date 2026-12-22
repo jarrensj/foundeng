@@ -55,7 +55,6 @@ function Body({ c, onClose }: { c: Candidate; onClose: () => void }) {
     ] as const
   ).filter(([, url]) => url);
 
-  const badges = c.badges.filter((b) => b !== "SIMULATED WORK");
   return (
     <div className="flex h-full flex-col">
       <header className="flex items-start gap-4 border-b border-zinc-200 bg-white px-6 py-5 dark:border-zinc-800 dark:bg-zinc-950">
@@ -90,9 +89,9 @@ function Body({ c, onClose }: { c: Candidate; onClose: () => void }) {
       <div className="flex-1 space-y-4 overflow-y-auto px-6 py-6">
         <Section title="In short">
           <p className="text-sm leading-6">{c.tldr}</p>
-          {badges.length > 0 && (
+          {c.badges.length > 0 && (
             <div className="mt-3 flex flex-wrap gap-1.5">
-              {badges.map((b) => (
+              {c.badges.map((b) => (
                 <span key={b} className="rounded-md bg-zinc-100 px-2 py-0.5 text-[11px] font-medium tracking-wide text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
                   {b}
                 </span>
@@ -309,7 +308,7 @@ function EvidenceRow({ e }: { e: EvidenceItem }) {
       <p className="flex flex-wrap items-center gap-x-2 text-xs text-zinc-500">
         <span className="font-medium text-zinc-700 dark:text-zinc-300">{e.source}</span>
         <span>{formatDate(e.at)}</span>
-        <span>{e.provenance === "synthetic" ? "simulated" : "retrieved"}</span>
+        {e.provenance === "retrieved" && <span>retrieved</span>}
         {e.kind === "aggregate" && <span>summary of {e.sourceIds.length} items</span>}
       </p>
       <blockquote className="mt-1 text-sm">“{e.excerpt}”</blockquote>
