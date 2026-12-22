@@ -53,7 +53,7 @@ export default async function Home() {
       <Matcher
         initial={eng}
         initialQuery={INITIAL_QUERY}
-        weights={weights}
+        initialWeights={weights}
         topics={{ eng: topicsOf(eng), gtm: topicsOf(gtm) }}
       />
     </main>
