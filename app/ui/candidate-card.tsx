@@ -78,7 +78,7 @@ export function CandidateCard({ candidate: c, position, onOpen }: Props) {
         </div>
         <span
           aria-hidden
-          className="inline-block font-medium text-zinc-700 transition-transform group-hover:translate-x-0.5 motion-reduce:transform-none motion-reduce:transition-none group-hover:text-zinc-900 dark:text-zinc-300 dark:group-hover:text-zinc-50"
+          className="inline-block font-medium text-zinc-700 transition-transform group-hover:translate-x-0.5 motion-reduce:translate-none motion-reduce:group-hover:translate-none motion-reduce:transition-none group-hover:text-zinc-900 dark:text-zinc-300 dark:group-hover:text-zinc-50"
         >
           View receipts →
         </span>
