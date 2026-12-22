@@ -61,7 +61,7 @@ export type ErrorKey = ErrorResponse["error"]["code"] | "NETWORK";
 export const ERRORS: Record<ErrorKey, string> = {
   INVALID_REQUEST: "The search didn't validate. Check the fields and try again.",
   LIVE_UNAVAILABLE:
-    "Live search isn't turned on for this server yet. Switch back to Simulated to keep exploring.",
+    "Live search isn't turned on for this server yet.",
   LIVE_FAILED: "Live search failed. Try again in a moment.",
   LIVE_TIMEOUT: "Live search took too long to answer. Try again.",
   INTERNAL_ERROR: "The match service hit an error. Try again.",

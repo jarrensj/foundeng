@@ -2,16 +2,15 @@ import { useEffect, useRef, useState } from "react";
 import { SIGNAL_KEYS } from "@/lib/receipts/types";
 import type { Candidate, EvidenceItem } from "@/lib/receipts/types";
 import { SIGNALS, formatDate } from "./copy";
-import { Avatar, SimulatedTag, VerdictTag } from "./candidate-card";
+import { Avatar, VerdictTag } from "./candidate-card";
 
 type Props = {
   candidate: Candidate | null;
-  simulated: boolean;
   onClose: () => void;
 };
 
 /** Right-hand drawer with everything behind one candidate's score. */
-export function CandidateDrawer({ candidate, simulated, onClose }: Props) {
+export function CandidateDrawer({ candidate, onClose }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -39,7 +38,6 @@ export function CandidateDrawer({ candidate, simulated, onClose }: Props) {
       {candidate && (
         <Body
           c={candidate}
-          simulated={simulated}
           onClose={() => ref.current?.close()}
         />
       )}
@@ -47,7 +45,7 @@ export function CandidateDrawer({ candidate, simulated, onClose }: Props) {
   );
 }
 
-function Body({ c, simulated, onClose }: { c: Candidate; simulated: boolean; onClose: () => void }) {
+function Body({ c, onClose }: { c: Candidate; onClose: () => void }) {
   const evidence = Object.values(c.evidence);
   const socials = (
     [
@@ -57,6 +55,7 @@ function Body({ c, simulated, onClose }: { c: Candidate; simulated: boolean; onC
     ] as const
   ).filter(([, url]) => url);
 
+  const badges = c.badges.filter((b) => b !== "SIMULATED WORK");
   return (
     <div className="flex h-full flex-col">
       <header className="flex items-start gap-4 border-b border-zinc-200 bg-white px-6 py-5 dark:border-zinc-800 dark:bg-zinc-950">
@@ -66,7 +65,6 @@ function Body({ c, simulated, onClose }: { c: Candidate; simulated: boolean; onC
             <h2 id="drawer-title" className="text-lg font-semibold">
               {c.name}
             </h2>
-            {simulated && <SimulatedTag />}
           </div>
           <p className="text-sm text-zinc-500">{c.handle}</p>
           <p className="mt-1 text-sm text-zinc-700 dark:text-zinc-300">{c.headline}</p>
@@ -90,17 +88,11 @@ function Body({ c, simulated, onClose }: { c: Candidate; simulated: boolean; onC
       </header>
 
       <div className="flex-1 space-y-4 overflow-y-auto px-6 py-6">
-        {simulated && (
-          <p className="rounded-lg bg-violet-50 px-3 py-2 text-xs text-violet-800 dark:bg-violet-950 dark:text-violet-300">
-            This person and their work are fictional. Use this to try the flow, not to contact anyone.
-          </p>
-        )}
-
         <Section title="In short">
           <p className="text-sm leading-6">{c.tldr}</p>
-          {c.badges.length > 0 && (
+          {badges.length > 0 && (
             <div className="mt-3 flex flex-wrap gap-1.5">
-              {c.badges.map((b) => (
+              {badges.map((b) => (
                 <span key={b} className="rounded-md bg-zinc-100 px-2 py-0.5 text-[11px] font-medium tracking-wide text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
                   {b}
                 </span>
