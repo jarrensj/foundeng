@@ -167,6 +167,7 @@ function Body({ c, onClose }: { c: Candidate; onClose: () => void }) {
         </Section>
 
         <PeerFeedback c={c} />
+        {c.vouches.praise.length > 0 && <Praise c={c} />}
 
         {c.tweets.length > 0 && (
           <Section title="Standout posts">
@@ -346,7 +347,7 @@ function PeerFeedback({ c }: { c: Candidate }) {
         </div>
       )}
       {replies.length === 0 ? (
-        <Empty>{n === 0 ? "No outside peers have replied to their work yet." : "No replies to show."}</Empty>
+        <Empty>{n === 0 ? "No questions or feedback from outside peers yet." : "No replies to show."}</Empty>
       ) : (
         <ul className="space-y-2">
           {shown.map((r) => (
@@ -357,6 +358,26 @@ function PeerFeedback({ c }: { c: Candidate }) {
           ))}
         </ul>
       )}
+    </Section>
+  );
+}
+
+/** Praise replies. The API keeps them apart from feedback: they never count toward n or the score. */
+function Praise({ c }: { c: Candidate }) {
+  const { praise } = c.vouches;
+  return (
+    <Section title={`Praise (${praise.length})`}>
+      <p className="mb-3 text-xs text-zinc-500">
+        Kind words from outside peers on their posts, shown as written. Who they are isn&apos;t
+        verified, and praise doesn&apos;t count toward the score.
+      </p>
+      <ul className="space-y-2">
+        {praise.map((r) => (
+          <li key={r.id}>
+            <PeerPost reply={r} proof={c.evidence[r.evidenceIds[0]]} />
+          </li>
+        ))}
+      </ul>
     </Section>
   );
 }

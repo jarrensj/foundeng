@@ -62,7 +62,7 @@ export function CandidateCard({ candidate: c, position, onOpen }: Props) {
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-3 text-xs text-zinc-500 dark:border-zinc-800/70">
         <div className="flex flex-wrap items-center gap-2">
           <VerdictTag verdict={c.company.verdict} />
-          {c.vouches.n === 0 ? (
+          {c.vouches.n === 0 && c.vouches.praise.length === 0 ? (
             <span>No peer replies</span>
           ) : (
             // Sits above the card-wide click overlay, and opens the drawer at the replies.
@@ -72,7 +72,7 @@ export function CandidateCard({ candidate: c, position, onOpen }: Props) {
               aria-haspopup="dialog"
               className="relative z-10 rounded underline-offset-2 hover:text-zinc-900 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 dark:hover:text-zinc-100 dark:focus-visible:outline-zinc-100"
             >
-              {c.vouches.n} {c.vouches.n === 1 ? "peer" : "peers"} replied
+              {peerSummary(c.vouches.n, c.vouches.praise.length)}
             </button>
           )}
         </div>
@@ -85,6 +85,14 @@ export function CandidateCard({ candidate: c, position, onOpen }: Props) {
       </div>
     </article>
   );
+}
+
+/** "2 peers replied · 2 praised". Praise is listed apart because it never counts toward n. */
+function peerSummary(n: number, praise: number) {
+  const parts = [];
+  if (n > 0) parts.push(`${n} ${n === 1 ? "peer" : "peers"} replied`);
+  if (praise > 0) parts.push(`${praise} praised`);
+  return parts.join(" · ");
 }
 
 function SignalBars({ sig, coverage, position }: { sig: Signals; coverage: Coverage; position: number }) {
