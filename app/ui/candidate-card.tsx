@@ -1,0 +1,134 @@
+import { SIGNAL_KEYS } from "@/lib/receipts/types";
+import type { Candidate, Coverage, Signals } from "@/lib/receipts/types";
+import { SIGNALS, VERDICTS } from "./copy";
+
+type Props = {
+  candidate: Candidate;
+  position: number;
+  simulated: boolean;
+};
+
+export function CandidateCard({ candidate: c, position, simulated }: Props) {
+  const shared = new Set(c.overlap.map((t) => t.toLowerCase()));
+  return (
+    <article className="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950">
+      <div className="flex items-start gap-4">
+        <Avatar name={c.name} pfp={c.pfp} />
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <h3 className="font-semibold">{c.name}</h3>
+            <span className="text-sm text-zinc-500">{c.handle}</span>
+            {simulated && <SimulatedTag />}
+          </div>
+          <p className="mt-0.5 text-sm text-zinc-600 dark:text-zinc-400">{c.headline}</p>
+        </div>
+        <Score score={c.score} position={position} />
+      </div>
+
+      <p className="mt-4 text-sm leading-6">{c.tldr}</p>
+
+      <SignalBars sig={c.sig} coverage={c.coverage} />
+
+      <div className="mt-4 flex flex-wrap items-center gap-1.5">
+        {c.topics.map((t) => (
+          <span
+            key={t}
+            className={
+              shared.has(t.toLowerCase())
+                ? "rounded-md bg-zinc-900 px-2 py-0.5 text-xs text-white dark:bg-zinc-100 dark:text-zinc-900"
+                : "rounded-md bg-zinc-100 px-2 py-0.5 text-xs text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400"
+            }
+          >
+            {t}
+          </span>
+        ))}
+      </div>
+
+      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-zinc-100 pt-3 text-xs text-zinc-500 dark:border-zinc-800/70">
+        <VerdictTag verdict={c.company.verdict} />
+        <span>{c.vouches.n === 1 ? "1 vouch" : `${c.vouches.n} vouches`}</span>
+      </div>
+    </article>
+  );
+}
+
+function SignalBars({ sig, coverage }: { sig: Signals; coverage: Coverage }) {
+  return (
+    <div className="mt-4 grid gap-x-6 gap-y-2 sm:grid-cols-2">
+      {SIGNAL_KEYS.map((k) => {
+        const covered = coverage[k];
+        const value = Math.max(0, Math.min(100, sig[k]));
+        return (
+          <div key={k} className="grid grid-cols-[8.5rem_1fr_2rem] items-center gap-2 text-xs">
+            <span className="truncate text-zinc-500">{SIGNALS[k].label}</span>
+            {covered ? (
+              <span className="h-1.5 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
+                <span
+                  className="block h-full rounded-full bg-zinc-800 dark:bg-zinc-200"
+                  style={{ width: `${value}%` }}
+                />
+              </span>
+            ) : (
+              <span className="h-1.5 rounded-full border border-dashed border-zinc-300 dark:border-zinc-700" />
+            )}
+            <span className="text-right text-zinc-700 tabular-nums dark:text-zinc-300">
+              {covered ? value : "n/a"}
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function Score({ score, position }: { score: number | null; position: number }) {
+  return (
+    <div className="shrink-0 text-right">
+      <p className="text-xs text-zinc-500 tabular-nums">#{position}</p>
+      <p className="text-3xl leading-tight font-semibold tracking-tight tabular-nums">{score ?? "–"}</p>
+      <p className="text-[11px] text-zinc-500">
+        {score === null ? "no measured evidence" : "match score"}
+      </p>
+    </div>
+  );
+}
+
+function Avatar({ name, pfp }: { name: string; pfp: string | null }) {
+  if (pfp)
+    return (
+      // Avatars come from arbitrary hosts, so next/image remote patterns don't fit.
+      // eslint-disable-next-line @next/next/no-img-element
+      <img src={pfp} alt="" className="size-10 shrink-0 rounded-full object-cover" />
+    );
+  const initials = name
+    .split(/\s+/)
+    .map((p) => p[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+  return (
+    <span
+      aria-hidden
+      className="flex size-10 shrink-0 items-center justify-center rounded-full bg-zinc-100 text-sm font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300"
+    >
+      {initials}
+    </span>
+  );
+}
+
+function SimulatedTag() {
+  return (
+    <span className="rounded-full bg-violet-50 px-2 py-0.5 text-[11px] font-medium text-violet-700 ring-1 ring-violet-600/20 ring-inset dark:bg-violet-950 dark:text-violet-300 dark:ring-violet-400/30">
+      Simulated
+    </span>
+  );
+}
+
+function VerdictTag({ verdict }: { verdict: Candidate["company"]["verdict"] }) {
+  const v = VERDICTS[verdict];
+  return (
+    <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${v.className}`}>
+      {v.label}
+    </span>
+  );
+}

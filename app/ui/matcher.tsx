@@ -1,0 +1,137 @@
+"use client";
+
+import { useRef, useState } from "react";
+import type { MatchResponse, Role, Weights } from "@/lib/receipts/types";
+import { CandidateCard } from "./candidate-card";
+import { ERRORS, statusLine } from "./copy";
+import type { ErrorKey } from "./copy";
+import { SearchPanel } from "./search-panel";
+
+/** The fields that need a server round trip. */
+export type Query = {
+  role: Role;
+  intent: string;
+  interests: string[];
+};
+
+type Props = {
+  initial: MatchResponse;
+  initialQuery: Query;
+  weights: Weights;
+  topics: Record<Role, string[]>;
+};
+
+export default function Matcher({ initial, initialQuery, weights, topics }: Props) {
+  const [query, setQuery] = useState(initialQuery);
+  const [result, setResult] = useState(initial);
+  const [resultQuery, setResultQuery] = useState(initialQuery);
+  const [error, setError] = useState<ErrorKey | null>(null);
+  const [pending, setPending] = useState(false);
+  const latest = useRef(0);
+
+  const candidates = result.candidates;
+  const simulated = result.meta.stage !== "live";
+  const dirty = JSON.stringify(query) !== JSON.stringify(resultQuery);
+
+  async function search() {
+    const id = ++latest.current;
+    const sent = query;
+    setPending(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/match", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        // TODO: add a Simulated / Live toggle and send `mode: "live"` once POST /api/match
+        // serves live results. It answers 503 LIVE_UNAVAILABLE today, so the UI leaves mode
+        // unset and gets the API default, simulated data.
+        body: JSON.stringify({ ...sent, weights }),
+      });
+      const data: unknown = await res.json().catch(() => null);
+      if (id !== latest.current) return;
+      if (!res.ok) {
+        setError(errorCode(data));
+        return;
+      }
+      setResult(data as MatchResponse);
+      setResultQuery(sent);
+    } catch {
+      if (id === latest.current) setError("NETWORK");
+    } finally {
+      if (id === latest.current) setPending(false);
+    }
+  }
+
+  return (
+    <div className="grid gap-8 lg:grid-cols-[22rem_minmax(0,1fr)]">
+      <aside className="space-y-6">
+        <SearchPanel
+          query={query}
+          onQueryChange={setQuery}
+          suggestions={topics[query.role]}
+          pending={pending}
+          dirty={dirty}
+          onSubmit={search}
+        />
+      </aside>
+
+      <section aria-labelledby="results-title" aria-busy={pending} className="min-w-0">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h2 id="results-title" className="text-lg font-semibold">
+            {candidates.length === 1 ? "1 candidate" : `${candidates.length} candidates`}
+          </h2>
+          <p className="text-sm text-zinc-500">{statusLine(result.meta, resultQuery.role)}</p>
+        </div>
+
+        <div className="mt-4 space-y-3" aria-live="polite">
+          {simulated && (
+            <Notice tone="violet">
+              <strong className="font-medium">Simulated data.</strong> Everyone below is fictional, and their
+              scores are illustrative.
+            </Notice>
+          )}
+          {error && <Notice tone="red">{ERRORS[error]}</Notice>}
+          {dirty && !pending && !error && (
+            <Notice tone="zinc">Your search changed. Press “Update matches” to refresh these results.</Notice>
+          )}
+        </div>
+
+        {candidates.length === 0 ? (
+          <div className="mt-4 rounded-xl border border-dashed border-zinc-300 px-6 py-12 text-center dark:border-zinc-700">
+            <p className="font-medium">No one matches yet</p>
+            <p className="mt-1 text-sm text-zinc-500">
+              Try fewer topics, or pick one of the suggestions under Topics.
+            </p>
+          </div>
+        ) : (
+          <ol className={`mt-4 space-y-3 transition-opacity ${pending ? "opacity-50" : ""}`}>
+            {candidates.map((c, i) => (
+              <li key={c.id}>
+                <CandidateCard candidate={c} position={i + 1} simulated={simulated} />
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
+    </div>
+  );
+}
+
+/**
+ * Pull the wire error code out of an error body.
+ * @param data parsed JSON body, if any
+ * @returns a known error key
+ */
+function errorCode(data: unknown): ErrorKey {
+  const code = (data as { error?: { code?: unknown } } | null)?.error?.code;
+  return typeof code === "string" && code in ERRORS ? (code as ErrorKey) : "INTERNAL_ERROR";
+}
+
+function Notice({ tone, children }: { tone: "violet" | "red" | "zinc"; children: React.ReactNode }) {
+  const tones = {
+    violet: "bg-violet-50 text-violet-900 dark:bg-violet-950 dark:text-violet-200",
+    red: "bg-red-50 text-red-800 dark:bg-red-950 dark:text-red-300",
+    zinc: "bg-zinc-100 text-zinc-700 dark:bg-zinc-900 dark:text-zinc-300",
+  };
+  return <p className={`rounded-lg px-3 py-2 text-sm ${tones[tone]}`}>{children}</p>;
+}
