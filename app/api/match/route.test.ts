@@ -31,7 +31,7 @@ test("200 with ranked eng candidates", async () => {
     JSON.stringify({ founderHandle: "@jarrensj", role: "eng", intent: "local-first", weights: BALANCED }),
   );
   assert.equal(status, 200);
-  assert.deepEqual(json.candidates.map((c) => c.id), ["kai", "mara"]);
+  assert.deepEqual(json.candidates.map((c) => c.id), ["kai", "mara", "ines"]);
 });
 
 test("400 for invalid role and weights", async () => {

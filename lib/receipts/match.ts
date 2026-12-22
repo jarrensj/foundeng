@@ -12,11 +12,17 @@ import type {
   MatchResponse,
   Mode,
   Prepared,
+  PreparedSnapshot,
+  RawCandidate,
   Role,
   Weights,
 } from "./types";
 import { PREVIEW } from "./preview";
 import { overlap, rank, selectPrepared } from "./rank";
+import { extract, validatePrepared } from "./evidence";
+import { template } from "./copy";
+import { discoverLive, MAX_LIVE_RESULTS } from "./exa";
+import prepared from "./prepared.json";
 
 export type MatchErrorCode = ErrorResponse["error"]["code"];
 
@@ -107,6 +113,31 @@ function optString(v: unknown, max: number): string {
 }
 
 /**
+ * Load the prepared snapshot once. Keeps the labeled preview when the snapshot
+ * is empty or any row fails validation, so the API never claims a broken
+ * snapshot is prepared.
+ * @returns prepared rows with their stage and data version
+ */
+function loadSynthetic(): {
+  items: Prepared[];
+  stage: "preview" | "prepared";
+  version: string;
+} {
+  const snap = prepared as unknown as PreparedSnapshot;
+  try {
+    if (snap.mode !== "synthetic" || !snap.candidates.length)
+      throw new Error("empty or non-synthetic snapshot");
+    snap.candidates.forEach(validatePrepared);
+    return { items: snap.candidates, stage: "prepared", version: snap.version };
+  } catch (e) {
+    console.error("prepared snapshot rejected; serving preview", e);
+    return { items: PREVIEW, stage: "preview", version: "preview-v1" };
+  }
+}
+
+const SYNTHETIC = loadSynthetic();
+
+/**
  * The current synthetic source.
  * @returns prepared rows with their stage and data version
  */
@@ -115,7 +146,7 @@ function syntheticPool(): {
   stage: "preview" | "prepared";
   version: string;
 } {
-  return { items: PREVIEW, stage: "preview", version: "preview-v1" };
+  return SYNTHETIC;
 }
 
 /**
@@ -128,15 +159,89 @@ function project(p: Prepared, topics: string[]): Candidate {
   return { ...p, score: null, overlap: overlap(topics, p.topics) };
 }
 
+const LIVE_CODES: readonly MatchErrorCode[] = [
+  "LIVE_UNAVAILABLE",
+  "LIVE_FAILED",
+  "LIVE_TIMEOUT",
+];
+
+/**
+ * Call the live provider and map its failures to wire error codes.
+ * @param req validated live request
+ * @returns normalized live raw candidates
+ * @throws MatchError with LIVE_UNAVAILABLE, LIVE_FAILED or LIVE_TIMEOUT
+ */
+async function discover(req: MatchRequest): Promise<RawCandidate[]> {
+  try {
+    return await discoverLive({
+      role: req.role,
+      intent: req.intent,
+      interests: req.interests,
+      limit: MAX_LIVE_RESULTS,
+    });
+  } catch (e) {
+    const code = (e as { code?: unknown } | null)?.code;
+    if (LIVE_CODES.includes(code as MatchErrorCode))
+      fail(code as MatchErrorCode, "Live discovery failed");
+    console.error("live discovery failed", e);
+    fail("LIVE_FAILED", "Live discovery failed");
+  }
+}
+
+/**
+ * Turn one live raw candidate into a validated prepared row.
+ * @param raw live raw candidate
+ * @returns the prepared row, or null when extraction or validation fails
+ */
+function prepareLive(raw: RawCandidate): Prepared | null {
+  try {
+    const core = extract(raw);
+    const p: Prepared = { ...core, ...template(core) };
+    validatePrepared(p);
+    return p;
+  } catch (e) {
+    console.error("live row dropped", raw.id, e);
+    return null;
+  }
+}
+
+/**
+ * Run one live match: discover, extract, draft, validate, rank.
+ * @param req validated live request
+ * @returns ranked live candidates and live metadata
+ * @throws MatchError with a LIVE_* code when discovery fails
+ */
+async function executeLive(req: MatchRequest): Promise<MatchResponse> {
+  const raw = await discover(req);
+  const items = raw
+    .filter((c) => c.mode === "live")
+    .map(prepareLive)
+    .filter((p): p is Prepared => p !== null);
+  return {
+    candidates: rank(
+      items.map((p) => project(p, req.interests)),
+      req.weights,
+    ),
+    meta: {
+      schemaVersion: "1",
+      requestedMode: "live",
+      dataMode: "live",
+      stage: "live",
+      dataVersion: "live-" + new Date().toISOString(),
+      intentStatus: "live",
+      ...(items.length ? {} : { message: "No attributable work found." }),
+    },
+  };
+}
+
 /**
  * Run one match request against the selected source.
  * @param req validated request
  * @returns ranked candidates and response metadata
- * @throws MatchError with code LIVE_UNAVAILABLE for live mode
+ * @throws MatchError with a LIVE_* code when live discovery fails
  */
 export async function executeMatch(req: MatchRequest): Promise<MatchResponse> {
-  if (req.mode === "live")
-    fail("LIVE_UNAVAILABLE", "Live discovery is not enabled");
+  if (req.mode === "live") return executeLive(req);
   const pool = syntheticPool();
   const { items, topics, status } = selectPrepared(pool.items, req);
   return {
