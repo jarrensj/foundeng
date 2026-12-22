@@ -6,17 +6,28 @@ type Props = {
   candidate: Candidate;
   position: number;
   simulated: boolean;
+  onOpen: () => void;
 };
 
-export function CandidateCard({ candidate: c, position, simulated }: Props) {
+export function CandidateCard({ candidate: c, position, simulated, onOpen }: Props) {
   const shared = new Set(c.overlap.map((t) => t.toLowerCase()));
   return (
-    <article className="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950">
+    <article className="group relative rounded-xl border border-zinc-200 bg-white p-5 transition hover:border-zinc-400 hover:shadow-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-zinc-900 dark:border-zinc-800 dark:bg-zinc-950 dark:hover:border-zinc-600 dark:has-[:focus-visible]:outline-zinc-100">
       <div className="flex items-start gap-4">
         <Avatar name={c.name} pfp={c.pfp} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <h3 className="font-semibold">{c.name}</h3>
+            <h3 className="font-semibold">
+              {/* The ::after overlay stretches this button over the card, so the whole card opens the drawer. */}
+              <button
+                type="button"
+                onClick={onOpen}
+                aria-haspopup="dialog"
+                className="text-left after:absolute after:inset-0 after:rounded-xl focus:outline-none"
+              >
+                {c.name}
+              </button>
+            </h3>
             <span className="text-sm text-zinc-500">{c.handle}</span>
             {simulated && <SimulatedTag />}
           </div>
@@ -44,9 +55,21 @@ export function CandidateCard({ candidate: c, position, simulated }: Props) {
         ))}
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-zinc-100 pt-3 text-xs text-zinc-500 dark:border-zinc-800/70">
-        <VerdictTag verdict={c.company.verdict} />
-        <span>{c.vouches.n === 1 ? "1 vouch" : `${c.vouches.n} vouches`}</span>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-3 text-xs text-zinc-500 dark:border-zinc-800/70">
+        <div className="flex flex-wrap items-center gap-2">
+          <VerdictTag verdict={c.company.verdict} />
+          <span>
+            {c.vouches.n === 0
+              ? "No peer replies"
+              : `${c.vouches.n} ${c.vouches.n === 1 ? "peer" : "peers"} replied`}
+          </span>
+        </div>
+        <span
+          aria-hidden
+          className="font-medium text-zinc-700 group-hover:text-zinc-900 dark:text-zinc-300 dark:group-hover:text-zinc-50"
+        >
+          View receipts →
+        </span>
       </div>
     </article>
   );
@@ -93,12 +116,21 @@ function Score({ score, position }: { score: number | null; position: number }) 
   );
 }
 
-function Avatar({ name, pfp }: { name: string; pfp: string | null }) {
+export function Avatar({
+  name,
+  pfp,
+  size = "md",
+}: {
+  name: string;
+  pfp: string | null;
+  size?: "md" | "lg";
+}) {
+  const box = size === "lg" ? "size-12 text-base" : "size-10 text-sm";
   if (pfp)
     return (
       // Avatars come from arbitrary hosts, so next/image remote patterns don't fit.
       // eslint-disable-next-line @next/next/no-img-element
-      <img src={pfp} alt="" className="size-10 shrink-0 rounded-full object-cover" />
+      <img src={pfp} alt="" className={`${box} shrink-0 rounded-full object-cover`} />
     );
   const initials = name
     .split(/\s+/)
@@ -109,14 +141,14 @@ function Avatar({ name, pfp }: { name: string; pfp: string | null }) {
   return (
     <span
       aria-hidden
-      className="flex size-10 shrink-0 items-center justify-center rounded-full bg-zinc-100 text-sm font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300"
+      className={`${box} flex shrink-0 items-center justify-center rounded-full bg-zinc-100 font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300`}
     >
       {initials}
     </span>
   );
 }
 
-function SimulatedTag() {
+export function SimulatedTag() {
   return (
     <span className="rounded-full bg-violet-50 px-2 py-0.5 text-[11px] font-medium text-violet-700 ring-1 ring-violet-600/20 ring-inset dark:bg-violet-950 dark:text-violet-300 dark:ring-violet-400/30">
       Simulated
@@ -124,7 +156,7 @@ function SimulatedTag() {
   );
 }
 
-function VerdictTag({ verdict }: { verdict: Candidate["company"]["verdict"] }) {
+export function VerdictTag({ verdict }: { verdict: Candidate["company"]["verdict"] }) {
   const v = VERDICTS[verdict];
   return (
     <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${v.className}`}>
