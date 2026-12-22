@@ -165,7 +165,7 @@ test("page author metadata ties the name to the page", () => {
   assert.ok(pages[0].text.startsWith(out[0].sources[0].excerpt));
 });
 
-test("GitHub owner in the work URL matching the profile handle ties the name", () => {
+test("GitHub owner whose handle equals the name is kept", () => {
   const pages = [
     {
       url: "https://github.com/adaex/replay",
@@ -177,6 +177,7 @@ test("GitHub owner in the work URL matching the profile handle ties the name", (
     body(
       [
         person({
+          name: "adaex",
           work_url: "https://github.com/adaex/replay/",
           profile_url: "https://github.com/adaex",
           excerpt: "Ada built a sync debugger.",
@@ -187,15 +188,125 @@ test("GitHub owner in the work URL matching the profile handle ties the name", (
     REQ,
   );
   assert.equal(out.length, 1);
+  assert.equal(out[0].name, "adaex");
   assert.equal(out[0].socials.site, "https://github.com/adaex");
   assert.equal(out[0].sources[0].source, "GitHub");
   assert.equal(out[0].sources[0].excerpt, pages[0].text);
   assert.equal(out[0].projects[0].type, "repository");
   const other = normalizeExa(
-    body([person({ work_url: "https://github.com/adaex/replay", profile_url: "https://github.com/someone" })], pages),
+    body(
+      [person({ name: "adaex", work_url: "https://github.com/adaex/replay", profile_url: "https://github.com/someone" })],
+      pages,
+    ),
     REQ,
   );
   assert.deepEqual(other, []);
+});
+
+test("GitHub owner rule rejects a name that is not the owner and not on the page", () => {
+  const pages = [
+    {
+      url: "https://github.com/vercel/next.js",
+      title: "vercel/next.js: The React Framework",
+      text: "Next.js is a React framework for building full-stack web applications.",
+    },
+  ];
+  const out = normalizeExa(
+    body(
+      [
+        person({
+          name: "Jane Doe",
+          work_url: "https://github.com/vercel/next.js",
+          profile_url: "https://github.com/vercel",
+          excerpt: "Jane built Next.js.",
+        }),
+      ],
+      pages,
+    ),
+    REQ,
+  );
+  assert.deepEqual(out, []);
+});
+
+test("GitHub owner rule keeps a non-owner name that is also in the page text", () => {
+  const pages = [
+    {
+      url: "https://github.com/adaex/replay",
+      title: "adaex/replay",
+      text: "replay: a sync debugger. Maintained by Ada Example.",
+    },
+  ];
+  const out = normalizeExa(
+    body([person({ work_url: "https://github.com/adaex/replay", profile_url: "https://github.com/adaex" })], pages),
+    REQ,
+  );
+  assert.equal(out.length, 1);
+  assert.equal(out[0].socials.site, "https://github.com/adaex");
+});
+
+test("product, company and single-word names are rejected even when on the page", () => {
+  const text = "Supabase and Acme Robotics use the Replay Debugger. Docs by vercel.";
+  const pages = [{ url: "https://example.com/replay-debugger", title: "Replay Debugger", text }];
+  for (const name of ["Supabase", "Docs", "vercel", "Replay", "Replay Debugger"])
+    assert.deepEqual(normalizeExa(body([person({ name })], pages), REQ), [], name);
+  const company = [{ ...pages[0], title: "Acme Robotics | Replay Debugger" }];
+  assert.deepEqual(normalizeExa(body([person({ name: "Acme Robotics" })], company), REQ), []);
+});
+
+test("a name only in the page title is rejected", () => {
+  const pages = [
+    {
+      url: "https://example.com/replay-debugger",
+      title: "Grace Other",
+      text: "The replay debugger records every sync attempt for offline debugging.",
+    },
+  ];
+  assert.deepEqual(
+    normalizeExa(body([person({ name: "Grace Other", work_title: "Replay Debugger" })], pages), REQ),
+    [],
+  );
+});
+
+test("a name inside the work title or the repo name is rejected", () => {
+  const titled = [
+    { url: "https://example.com/replay-debugger", title: "Replay", text: "Ada Example wrote this sync tool." },
+  ];
+  assert.deepEqual(
+    normalizeExa(body([person({ work_title: "Ada Example Sync Tool" })], titled), REQ),
+    [],
+  );
+  const repo = [
+    { url: "https://github.com/someone/ada-example", title: "someone/repo", text: "Ada Example wrote this sync tool." },
+  ];
+  assert.deepEqual(
+    normalizeExa(body([person({ work_url: "https://github.com/someone/ada-example", profile_url: "" })], repo), REQ),
+    [],
+  );
+});
+
+test("a real two-word name in the page text is kept", () => {
+  const pages = [
+    { url: "https://example.com/replay-debugger", title: "Replay Debugger", text: "Grace Other wrote the replay debugger." },
+  ];
+  const out = normalizeExa(body([person({ name: "Grace Other", profile_url: "" })], pages), REQ);
+  assert.equal(out.length, 1);
+  assert.equal(out[0].name, "Grace Other");
+});
+
+test("a profile URL that only prefixes a longer linked URL is not exposed", () => {
+  const pages = [
+    {
+      url: "https://example.com/replay-debugger",
+      title: "Replay Debugger",
+      text: "Ada Example wrote this. Code: https://github.com/adaex/replay",
+    },
+  ];
+  const out = normalizeExa(body([person({ profile_url: "https://github.com/ada" })], pages), REQ);
+  assert.equal(out.length, 1);
+  assert.equal(out[0].socials.site, null);
+  const linked = [{ ...pages[0], text: "Ada Example (https://github.com/ada) wrote this." }];
+  const ok = normalizeExa(body([person({ profile_url: "https://github.com/ada" })], linked), REQ);
+  assert.equal(ok[0].socials.site, "https://github.com/ada");
 });
 
 test("work URL not among retrieved pages is rejected", () => {

@@ -62,7 +62,6 @@ const GENERIC_NAMES = new Set([
   "developers", "maintainer", "maintainers", "user", "guest", "n/a", "na",
   "none", "null", "various", "someone", "engineer",
 ]);
-const HANDLE_RE = /^@?[A-Za-z0-9][A-Za-z0-9_.-]{1,38}$/;
 const NAME_WORD_RE = /^[\p{L}][\p{L}\p{M}'\u2019.-]*$/u;
 const FIELD_HINTS = {
   name: "The person's name exactly as written on the work page.",
@@ -262,24 +261,6 @@ function readWork(item: unknown): ExaWorkResult | null {
 }
 
 /**
- * Tells whether a name looks like a person or a handle, not a company or a
- * generic phrase.
- * @param name - The provider name text.
- * @returns True when the name is person-like.
- */
-function personLike(name: string): boolean {
-  const n = norm(name);
-  if (n.length < 2 || n.length > MAX_NAME_CHARS) return false;
-  if (GENERIC_NAMES.has(n.toLowerCase())) return false;
-  const words = n.split(" ");
-  if (words.length > MAX_NAME_WORDS) return false;
-  if (words.some((w) => ORG_WORDS.has(w.toLowerCase().replace(/[.,]+$/, ""))))
-    return false;
-  if (words.length === 1) return HANDLE_RE.test(n) && /[A-Za-z]/.test(n);
-  return words.every((w) => NAME_WORD_RE.test(w));
-}
-
-/**
  * Builds a case-insensitive matcher for a whole name, so "Ada" does not match
  * inside "Adapter".
  * @param name - The person name.
@@ -313,9 +294,57 @@ function ownsGithubWork(profile: URL, work: URL): boolean {
 }
 
 /**
+ * Folds a name or handle for comparison: lowercase, no `@`, `-`, `_` or spaces.
+ * @param s - Name or handle text.
+ * @returns The folded text.
+ */
+function fold(s: string): string {
+  return norm(s).toLowerCase().replace(/[@\-_\s]+/g, "");
+}
+
+/**
+ * Tells whether the name is the GitHub owner of the work URL and the profile
+ * URL is that same owner.
+ * @param w - The structured work result.
+ * @param work - The parsed work URL.
+ * @returns True when name, profile and work URL all name one GitHub owner.
+ */
+function nameIsGithubOwner(w: ExaWorkResult, work: URL): boolean {
+  const owner = githubOwner(work);
+  const p = httpUrl(w.profile_url);
+  return owner !== null && p !== null && ownsGithubWork(p, work) && fold(w.name) === fold(owner);
+}
+
+/**
+ * Tells whether a name looks like a person, not a company, product or generic
+ * phrase. A single word passes only when it is the GitHub owner of the work URL.
+ * A name equal to or inside the work title, page title or repo name fails.
+ * @param w - The structured work result.
+ * @param work - The parsed work URL.
+ * @param page - The retrieved page.
+ * @returns True when the name is person-like.
+ */
+function personLike(w: ExaWorkResult, work: URL, page: ExaPage): boolean {
+  const n = norm(w.name);
+  if (n.length < 2 || n.length > MAX_NAME_CHARS) return false;
+  if (GENERIC_NAMES.has(n.toLowerCase())) return false;
+  const words = n.split(" ");
+  if (words.length > MAX_NAME_WORDS) return false;
+  if (words.some((x) => ORG_WORDS.has(x.toLowerCase().replace(/[.,]+$/, ""))))
+    return false;
+  if (nameIsGithubOwner(w, work)) return true;
+  if (words.length < 2 || !words.every((x) => NAME_WORD_RE.test(x))) return false;
+  const re = nameRe(n);
+  if ([w.work_title, page.title].some((t) => re.test(norm(t)))) return false;
+  const repo = githubOwner(work) !== null ? work.pathname.split("/").filter(Boolean)[1] : "";
+  return !(repo && fold(repo).includes(fold(n)));
+}
+
+/**
  * Checks that the person is tied to the page: the full name is in the page
- * text, title or highlights; or the page author matches the name; or the
- * profile URL is the GitHub owner of a GitHub work URL.
+ * text or highlights (a title-only match does not count); or the page author
+ * matches the name; or the name is the GitHub owner of the work URL and the
+ * profile URL is that owner.
  * @param w - The structured work result.
  * @param work - The parsed work URL.
  * @param page - The retrieved page.
@@ -323,12 +352,29 @@ function ownsGithubWork(profile: URL, work: URL): boolean {
  */
 function tiedToPage(w: ExaWorkResult, work: URL, page: ExaPage): boolean {
   const re = nameRe(w.name);
-  if ([page.text, page.title, ...page.highlights].some((t) => re.test(t))) return true;
+  if ([page.text, ...page.highlights].some((t) => re.test(t))) return true;
   const name = norm(w.name).toLowerCase();
   const authors = page.author ? page.author.split(/\s*(?:,|;|&|\band\b)\s*/i) : [];
   if (authors.some((a) => norm(a).toLowerCase() === name)) return true;
-  const p = httpUrl(w.profile_url);
-  return p !== null && ownsGithubWork(p, work);
+  return nameIsGithubOwner(w, work);
+}
+
+/**
+ * Tells whether text contains a URL that ends at a boundary: end of text, `/`,
+ * `?`, `#`, whitespace, a quote, `)` or `>`. The URL must also start at a
+ * boundary, so `example.com/ada` does not match inside `badexample.com/ada`.
+ * @param text - Lowercase page content.
+ * @param bare - Lowercase URL without scheme.
+ * @returns True when a bounded occurrence exists.
+ */
+function containsUrl(text: string, bare: string): boolean {
+  for (let i = text.indexOf(bare); i !== -1; i = text.indexOf(bare, i + 1)) {
+    const before = i === 0 ? "" : text[i - 1];
+    const after = text[i + bare.length] ?? "";
+    if (/[a-z0-9.-]/.test(before)) continue;
+    if (after === "" || /[/?#\s"'`)>]/.test(after)) return true;
+  }
+  return false;
 }
 
 /**
@@ -389,7 +435,7 @@ function verifiedProfile(profile: string, work: URL, page: ExaPage): string | nu
   if (!p || blockedHost(p.host)) return null;
   const bare = urlKey(p).toLowerCase();
   const content = [page.text, ...page.highlights].join(" ").toLowerCase();
-  if (bare.length > 4 && content.includes(bare)) return profile;
+  if (bare.length > 4 && containsUrl(content, bare)) return profile;
   return ownsGithubWork(p, work) ? profile : null;
 }
 
@@ -435,13 +481,13 @@ export function normalizeExa(body: unknown, req: DiscoveryRequest): RawCandidate
   for (const item of people) {
     if (out.length >= limit) break;
     const w = readWork(item);
-    if (!w || !w.name || !w.work_title || !w.claim || !personLike(w.name)) continue;
+    if (!w || !w.name || !w.work_title || !w.claim) continue;
     const work = httpUrl(w.work_url);
     if (!work || blockedHost(work.host)) continue;
     const key = urlKey(work);
     if (seenWork.has(key)) continue;
     const page = pages.get(key);
-    if (!page) continue;
+    if (!page || !personLike(w, work, page)) continue;
     if (!tiedToPage(w, work, page)) continue;
     const excerpt = pageExcerpt(w, page);
     if (!excerpt) continue;
