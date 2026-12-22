@@ -9,7 +9,8 @@ import { PixelAvatar } from "./pixel-avatar";
 
 type Props = {
   candidate: Candidate;
-  position: number;
+  /** Rank in the results list. Leave out for a card shown on its own, like a checked profile. */
+  position?: number;
   /** Opens the drawer; "peers" opens it scrolled to the peer replies. */
   onOpen: (section?: DrawerSection) => void;
 };
@@ -96,7 +97,7 @@ function peerSummary(n: number, praise: number) {
   return parts.join(" · ");
 }
 
-function SignalBars({ sig, coverage, position }: { sig: Signals; coverage: Coverage; position: number }) {
+function SignalBars({ sig, coverage, position = 1 }: { sig: Signals; coverage: Coverage; position?: number }) {
   // Bars fill in top card first. Fixed at mount so re-ranking doesn't change a finished delay.
   const [stagger] = useState(() => (position - 1) * 60);
   return (
@@ -131,12 +132,12 @@ function SignalBars({ sig, coverage, position }: { sig: Signals; coverage: Cover
   );
 }
 
-function Score({ score, position }: { score: number | null; position: number }) {
+function Score({ score, position }: { score: number | null; position?: number }) {
   // Counts to the new score when a weight change moves it.
   const shown = useTweenedNumber(score ?? 0);
   return (
     <div className="shrink-0 text-right">
-      <p className="text-xs text-zinc-500 tabular-nums">#{position}</p>
+      {position !== undefined && <p className="text-xs text-zinc-500 tabular-nums">#{position}</p>}
       <p className="text-3xl leading-tight font-semibold tracking-tight tabular-nums">{score === null ? "–" : shown}</p>
       <p className="text-[11px] text-zinc-500">
         {score === null ? "no measured evidence" : "match score"}
