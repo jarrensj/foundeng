@@ -89,7 +89,7 @@ function row(
         evidenceIds: [ref],
       },
     ],
-    badges: ["SIMULATED WORK"],
+    badges: [],
     vouches: { n: 0, companies: [], replies: [] },
     tweets: [],
     evidence: {

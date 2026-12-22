@@ -568,7 +568,7 @@ export function extract(raw: RawCandidate): ReceiptCore {
       .filter((x): x is string => !!x)
       .join(" · ") || (live ? "Retrieved work sample" : "Recorded work sample");
   const badges = [
-    live ? "RETRIEVED WORK" : "SIMULATED WORK",
+    ...(live ? ["RETRIEVED WORK"] : []),
     ...SIGNAL_KEYS.filter((k) => coverage[k] && sig[k] === 100).map((k) =>
       badgeText[k](counts[k].n),
     ),

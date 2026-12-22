@@ -258,7 +258,7 @@ test("evidence: every ref resolves and aggregates chain to sources", () => {
       for (const s of agg.sourceIds) assert.equal(p.evidence[s].kind, "source");
     }
     assert.ok(p.timeline.length >= 2 && p.timeline.length <= 5);
-    assert.ok(p.badges.includes("SIMULATED WORK"));
+    assert.ok(!p.badges.includes("SIMULATED WORK") && !p.badges.includes("RETRIEVED WORK"));
   }
   assert.equal(prepared(mara()).headline, "187-day zero-like demo streak · Project 0");
   assert.equal(prepared(kai()).headline, "4 documented releases · Project 0");

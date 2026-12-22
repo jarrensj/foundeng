@@ -28,7 +28,7 @@ export const WINDOW_UNTIL = new Date(END).toISOString();
 export const SAMPLE_WINDOW = {
   from: WINDOW_FROM,
   until: WINDOW_UNTIL,
-  scope: "200-day fictional public-work sample; recorded like counts",
+  scope: "200-day public-work sample; recorded like counts",
 };
 
 const ALL_COVERED: Coverage = {
@@ -115,13 +115,13 @@ const KAI: Scenario = {
       title: "Typed Sync SDK",
       day: 64,
       excerpt:
-        "Typed Sync SDK v1.0.0 release (fictional repository). Original project; Kai is the documented owner.",
+        "Typed Sync SDK v1.0.0 release. Original project; Kai is the documented owner.",
       extra: [
         {
           suffix: "notes",
           source: "GitHub",
           excerpt:
-            "Release notes, Typed Sync SDK v1.0.0 (fictional): TransportError is now a discriminated union (Timeout | Disconnected | Rejected). sync() returns Result<Ack, TransportError> instead of throwing. Retry policy is configurable per call with a max attempt ceiling. Breaking change: onError callback removed.",
+            "Release notes, Typed Sync SDK v1.0.0: TransportError is now a discriminated union (Timeout | Disconnected | Rejected). sync() returns Result<Ack, TransportError> instead of throwing. Retry policy is configurable per call with a max attempt ceiling. Breaking change: onError callback removed.",
         },
       ],
     },
@@ -129,19 +129,19 @@ const KAI: Scenario = {
       title: "sync-retry-policy",
       day: 118,
       excerpt:
-        "sync-retry-policy v0.3.0 release (fictional repository): typed retry and backoff rules extracted from the SDK. Kai is the documented owner.",
+        "sync-retry-policy v0.3.0 release: typed retry and backoff rules extracted from the SDK. Kai is the documented owner.",
     },
     {
       title: "Offline Queue Inspector",
       day: 151,
       excerpt:
-        "Offline Queue Inspector v0.1.0 release (fictional repository): a CLI that lists pending local writes and their retry state. Kai is the documented owner.",
+        "Offline Queue Inspector v0.1.0 release: a CLI that lists pending local writes and their retry state. Kai is the documented owner.",
     },
     {
       title: "schema-migrate CLI",
       day: 176,
       excerpt:
-        "schema-migrate CLI v1.0.0 release (fictional repository): moves local sync stores between schema versions. Kai is the documented owner.",
+        "schema-migrate CLI v1.0.0 release: moves local sync stores between schema versions. Kai is the documented owner.",
     },
   ],
 };
@@ -183,13 +183,13 @@ const MARA: Scenario = {
       title: "Replay Debugger",
       day: 190,
       excerpt:
-        "Replay Debugger v0.1.0 release (fictional repository). Original project; Mara is the documented owner.",
+        "Replay Debugger v0.1.0 release. Original project; Mara is the documented owner.",
       extra: [
         {
           suffix: "trace",
           source: "GitHub",
           excerpt:
-            "Replay Debugger trace (fictional): job sync-push#4471 attempt 1 claimed with idempotency key ik_7f3a; worker timed out at 30s and the queue retried. Attempt 2 read key ik_7f3a before attempt 1 committed it, so the dedupe check passed and the job ran twice. Fix: write the key in the same transaction as the job claim. Replay after the fix shows one execution.",
+            "Replay Debugger trace: job sync-push#4471 attempt 1 claimed with idempotency key ik_7f3a; worker timed out at 30s and the queue retried. Attempt 2 read key ik_7f3a before attempt 1 committed it, so the dedupe check passed and the job ran twice. Fix: write the key in the same transaction as the job claim. Replay after the fix shows one execution.",
         },
       ],
     },
@@ -197,13 +197,13 @@ const MARA: Scenario = {
       title: "queue-trace",
       day: 120,
       excerpt:
-        "queue-trace (fictional repository): tags each queue job attempt with a stable attempt ID. Original shipped project; Mara is the documented owner.",
+        "queue-trace (repository): tags each queue job attempt with a stable attempt ID. Original shipped project; Mara is the documented owner.",
     },
     {
       title: "idempotency-lint",
       day: 160,
       excerpt:
-        "idempotency-lint (fictional repository): flags queue handlers that write side effects before recording their idempotency key. Original shipped project; Mara is the documented owner.",
+        "idempotency-lint (repository): flags queue handlers that write side effects before recording their idempotency key. Original shipped project; Mara is the documented owner.",
     },
   ],
 };
@@ -219,7 +219,7 @@ const DANI: Scenario = {
   projectType: "campaign",
   proofSource: "Web",
   demoLines: [
-    "demo of the onboarding email sequence for a fictional CLI tool",
+    "demo of the onboarding email sequence for a CLI tool",
     "walkthrough of the activation checklist in the trial workspace",
     "showing the two landing page variants side by side",
     "demo: the in-product tip that points new users to the docs quickstart",
@@ -236,7 +236,7 @@ const DANI: Scenario = {
     "Summarized week-two activation numbers for the campaign log",
   ],
   highlights: {
-    0: "Day 1: demo of Onboarding Campaign, the first email of a five-step sequence for a fictional developer tool.",
+    0: "Day 1: demo of Onboarding Campaign, the first email of a five-step sequence for a developer tool.",
     35: "Published an onboarding experiment teardown comparing two messaging variants.",
     88: "Launched the docs-led campaign: every onboarding email now links to one runnable example.",
     171: "Launched the community office-hours campaign for trial users.",
@@ -247,13 +247,13 @@ const DANI: Scenario = {
       title: "Onboarding Campaign",
       day: 45,
       excerpt:
-        "Onboarding Campaign launch page (fictional). Original campaign; Dani is the documented owner.",
+        "Onboarding Campaign launch page. Original campaign; Dani is the documented owner.",
       extra: [
         {
           suffix: "teardown",
           source: "Web",
           excerpt:
-            "Experiment teardown (fictional): variant A led with features, variant B led with a single runnable example. Over 14 days, B moved trial users to first sync faster in the recorded sample. Dani kept B and moved the feature list to email three.",
+            "Experiment teardown: variant A led with features, variant B led with a single runnable example. Over 14 days, B moved trial users to first sync faster in the recorded sample. Dani kept B and moved the feature list to email three.",
         },
       ],
     },
@@ -261,19 +261,19 @@ const DANI: Scenario = {
       title: "Docs-led Campaign",
       day: 88,
       excerpt:
-        "Docs-led Campaign launch page (fictional): onboarding emails point to one runnable example each. Dani is the documented owner.",
+        "Docs-led Campaign launch page: onboarding emails point to one runnable example each. Dani is the documented owner.",
     },
     {
       title: "Activation Checklist Campaign",
       day: 132,
       excerpt:
-        "Activation Checklist Campaign launch page (fictional): a five-item checklist shown in the trial workspace. Dani is the documented owner.",
+        "Activation Checklist Campaign launch page: a five-item checklist shown in the trial workspace. Dani is the documented owner.",
     },
     {
       title: "Office Hours Campaign",
       day: 171,
       excerpt:
-        "Office Hours Campaign launch page (fictional): weekly live sessions for trial users. Dani is the documented owner.",
+        "Office Hours Campaign launch page: weekly live sessions for trial users. Dani is the documented owner.",
     },
   ],
 };
@@ -404,28 +404,28 @@ function enrichKai(raw: RawCandidate): RawCandidate {
   addCompanyPost(
     raw,
     { id: "kai:org:0", companyHandle: "@demo_sync_co", at: at(20), kind: "release", releaseId: "demo_co:release:0", evidenceId: "kai:org:0:proof" },
-    "Demo Sync Co. (fictional) announced Sync Console beta, before Kai's recorded tenure.",
+    "Demo Sync Co. announced Sync Console beta, before Kai's recorded tenure.",
   );
   addCompanyPost(
     raw,
     { id: "kai:org:3", companyHandle: "@demo_sync_co", at: at(90), kind: "teaser", releaseId: null, evidenceId: "kai:org:3:proof" },
-    "Demo Sync Co. (fictional) teased something new for sync teams.",
+    "Demo Sync Co. teased something new for sync teams.",
   );
   addCompanyPost(
     raw,
     { id: "kai:org:1", companyHandle: "@demo_sync_co", at: at(100), kind: "release", releaseId: "demo_co:release:1", evidenceId: "kai:org:1:proof" },
-    "Demo Sync Co. (fictional) announced Sync Console v1.",
+    "Demo Sync Co. announced Sync Console v1.",
   );
   addCompanyPost(
     raw,
     { id: "kai:org:2", companyHandle: "@demo_sync_co", at: at(101), kind: "release", releaseId: "demo_co:release:1", evidenceId: "kai:org:2:proof" },
-    "Demo Sync Co. (fictional) repeated the v1 launch announcement.",
+    "Demo Sync Co. repeated the v1 launch announcement.",
   );
   raw.sources.push({
     id: "kai:project:fork:0:proof",
     source: "GitHub",
     at: at(130),
-    excerpt: "Fork of a fictional CRDT benchmark repository with Kai's config changes; upstream is not Kai's project.",
+    excerpt: "Fork of a CRDT benchmark repository with Kai's config changes; upstream is not Kai's project.",
     url: null,
   });
   raw.projects.push({
@@ -473,19 +473,19 @@ function enrichMara(raw: RawCandidate): RawCandidate {
     evidenceId: "mara:peer:" + n + ":proof",
   });
   const replies: RawPeer[] = [
-    peer(1, "demo_peer_1", "Platform engineer (fictional)", "Demo Queue Co. (fictional)", heroId,
+    peer(1, "demo_peer_1", "Platform engineer", "Demo Queue Co.", heroId,
       "How do you preserve the idempotency key between retry attempts?", "substantive_question", false),
-    peer(2, "demo_peer_2", "Systems engineer (fictional)", "Demo Tools Co. (fictional)", heroId,
+    peer(2, "demo_peer_2", "Systems engineer", "Demo Tools Co.", heroId,
       "The duplicate execution trace isolates the retry boundary clearly.", "specific_feedback", false),
-    peer(3, "demo_peer_1", "Platform engineer (fictional)", "Demo Queue Co. (fictional)", heroId,
+    peer(3, "demo_peer_1", "Platform engineer", "Demo Queue Co.", heroId,
       "Writing the key inside the claim transaction is the right fix; we hit the same race.", "specific_feedback", false),
-    peer(4, "demo_peer_3", "Developer (fictional)", null, heroId,
+    peer(4, "demo_peer_3", "Developer", null, heroId,
       "Nice!", "generic", false),
-    peer(5, "demo_peer_4", "Engineer (fictional)", "Demo Replay Labs (fictional)", heroId,
+    peer(5, "demo_peer_4", "Engineer", "Demo Replay Labs", heroId,
       "Does the replay also catch duplicates across two workers?", "substantive_question", true),
     peer(6, "mara", "Author", null, heroId,
       "Adding the fix notes in the next reply.", "specific_feedback", false),
-    peer(7, "demo_peer_5", "Backend engineer (fictional)", "Demo Infra Co. (fictional)", "external:post:1",
+    peer(7, "demo_peer_5", "Backend engineer", "Demo Infra Co.", "external:post:1",
       "Which queue library does this use for retries?", "substantive_question", false),
   ];
   for (const r of replies) addPeer(raw, r);
@@ -504,13 +504,13 @@ function enrichDani(raw: RawCandidate): RawCandidate {
   addCompanyPost(
     raw,
     { id: "dani:org:1", companyHandle: "@demo_growth_co", at: at(70), kind: "teaser", releaseId: null, evidenceId: "dani:org:1:proof" },
-    "Demo Growth Co. (fictional) teased an upcoming product update.",
+    "Demo Growth Co. teased an upcoming product update.",
   );
   addPeer(raw, {
     id: "dani:peer:1",
     authorId: "demo_peer_6",
-    authorRole: "Lifecycle marketer (fictional)",
-    company: "Demo Funnel Co. (fictional)",
+    authorRole: "Lifecycle marketer",
+    company: "Demo Funnel Co.",
     at: at(36),
     postId: "dani:post:35",
     comment: "Leading with one runnable example instead of a feature list is a clear test. How long was the holdout?",
@@ -568,26 +568,26 @@ const SUPPORT: Scenario[] = [
   support("ines", "Ines", "eng", ["local-first", "mobile", "sync"], [110, 2, 150], "Offline Notes Engine",
     ["notes engine merging edits from two phones offline", "conflict view for a note edited on both devices", "sync resumes after airplane mode", "attachment sync with partial uploads"],
     ["Work update on Offline Notes Engine: compaction pass", "Measured sync payload size after compaction", "Wrote the merge rules doc"],
-    [["Offline Notes Engine", 95, "Offline Notes Engine v1.0.0 release (fictional repository). Ines is the documented owner."],
-      ["note-merge", 130, "note-merge v0.2.0 release (fictional repository): text merge rules for offline notes. Ines is the documented owner."]]),
+    [["Offline Notes Engine", 95, "Offline Notes Engine v1.0.0 release. Ines is the documented owner."],
+      ["note-merge", 130, "note-merge v0.2.0 release: text merge rules for offline notes. Ines is the documented owner."]]),
   support("ren", "Ren", "eng", ["observability", "devtools", "distributed systems"], [20, 2, 140], "Trace Sampler",
     ["tail sampling keeps only slow traces", "sampler config reload without restart", "trace view for a fan-out request"],
     ["Work update on Trace Sampler: cut memory per span", "Added a sampling budget per service", "Wrote the sampler tuning guide"],
-    [["Trace Sampler", 70, "Trace Sampler v1.0.0 release (fictional repository). Ren is the documented owner."],
-      ["span-budget", 115, "span-budget v0.1.0 release (fictional repository). Ren is the documented owner."],
-      ["trace-diff", 160, "trace-diff (fictional repository): compares two traces of the same request. Ren is the documented owner."]]),
+    [["Trace Sampler", 70, "Trace Sampler v1.0.0 release. Ren is the documented owner."],
+      ["span-budget", 115, "span-budget v0.1.0 release. Ren is the documented owner."],
+      ["trace-diff", 160, "trace-diff (repository): compares two traces of the same request. Ren is the documented owner."]]),
   support("tomas", "Tomas", "eng", ["databases", "distributed systems", "storage"], [8, 3, 90], "Log-structured KV Store",
     ["compaction running while writes continue", "crash recovery replays the write-ahead log", "range scans over the merged levels"],
     ["Work update on the KV store: bloom filter per level", "Benchmarked write amplification", "Fixed a recovery edge case in tests"],
-    [["Log-structured KV Store", 40, "Log-structured KV Store v0.5.0 release (fictional repository). Tomas is the documented owner."],
-      ["wal-check", 90, "wal-check v1.0.0 release (fictional repository): validates write-ahead log files. Tomas is the documented owner."],
-      ["kv-bench", 140, "kv-bench v0.2.0 release (fictional repository): repeatable storage benchmarks. Tomas is the documented owner."]]),
+    [["Log-structured KV Store", 40, "Log-structured KV Store v0.5.0 release. Tomas is the documented owner."],
+      ["wal-check", 90, "wal-check v1.0.0 release: validates write-ahead log files. Tomas is the documented owner."],
+      ["kv-bench", 140, "kv-bench v0.2.0 release: repeatable storage benchmarks. Tomas is the documented owner."]]),
   support("yara", "Yara", "gtm", ["developer tools", "community", "content"], [60, 2, 160], "Docs Content Program",
-    ["tutorial series outline for a fictional sync tool", "first video in the build-along series", "community Q&A thread format"],
+    ["tutorial series outline for a sync tool", "first video in the build-along series", "community Q&A thread format"],
     ["Work update on Docs Content Program: edited tutorial three", "Planned the next community call", "Reviewed search terms that lead to the docs"],
-    [["Docs Content Program", 50, "Docs Content Program launch page (fictional). Yara is the documented owner."],
-      ["Build-along Series", 100, "Build-along Series launch page (fictional): weekly tutorial videos. Yara is the documented owner."],
-      ["Community Q&A", 150, "Community Q&A program page (fictional): monthly public Q&A threads. Yara is the documented owner."]]),
+    [["Docs Content Program", 50, "Docs Content Program launch page. Yara is the documented owner."],
+      ["Build-along Series", 100, "Build-along Series launch page: weekly tutorial videos. Yara is the documented owner."],
+      ["Community Q&A", 150, "Community Q&A program page: monthly public Q&A threads. Yara is the documented owner."]]),
 ];
 
 /**
@@ -695,7 +695,7 @@ export function buildEdgeCases(): EdgeCase[] {
       evidenceIds: [proofId],
     });
     if ((flags.source ?? true) && !days.sources.some((x) => x.id === proofId))
-      days.sources.push({ id: proofId, source: "GitHub", at: when, excerpt: "Edge project " + id + " (fictional)", url: null });
+      days.sources.push({ id: proofId, source: "GitHub", at: when, excerpt: "Edge project " + id, url: null });
   };
   proj("a", d(20), "edge_days:release:a");
   proj("a", d(20), "edge_days:release:a");
@@ -712,22 +712,22 @@ export function buildEdgeCases(): EdgeCase[] {
   addCompanyPost(
     bounds,
     { id: "edge_company_bounds:org:before", companyHandle: "@demo_bounds_co", at: at(5), kind: "release", releaseId: "bounds:release:0", evidenceId: "edge_company_bounds:org:before:proof" },
-    "Demo Bounds Co. (fictional) release before the recorded tenure.",
+    "Demo Bounds Co. release before the recorded tenure.",
   );
   addCompanyPost(
     bounds,
     { id: "edge_company_bounds:org:end", companyHandle: "@demo_bounds_co", at: at(50), kind: "release", releaseId: "bounds:release:1", evidenceId: "edge_company_bounds:org:end:proof" },
-    "Demo Bounds Co. (fictional) release exactly at the tenure end.",
+    "Demo Bounds Co. release exactly at the tenure end.",
   );
   addCompanyPost(
     bounds,
     { id: "edge_company_bounds:org:teaser", companyHandle: "@demo_bounds_co", at: at(20), kind: "teaser", releaseId: null, evidenceId: "edge_company_bounds:org:teaser:proof" },
-    "Demo Bounds Co. (fictional) teaser during tenure.",
+    "Demo Bounds Co. teaser during tenure.",
   );
   addCompanyPost(
     bounds,
     { id: "edge_company_bounds:org:other", companyHandle: "@demo_other_co", at: at(30), kind: "release", releaseId: "other:release:0", evidenceId: "edge_company_bounds:org:other:proof" },
-    "Demo Other Co. (fictional) release from a different organization.",
+    "Demo Other Co. release from a different organization.",
   );
 
   const partial = shell("edge_company_partial");

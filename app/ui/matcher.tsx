@@ -36,7 +36,6 @@ export default function Matcher({ initial, initialQuery, initialWeights, topics 
 
   const candidates = useMemo(() => rank(result.candidates, weights), [result.candidates, weights]);
   const selected = candidates.find((c) => c.id === selectedId) ?? null;
-  const simulated = result.meta.stage !== "live";
   const dirty = JSON.stringify(query) !== JSON.stringify(resultQuery);
 
   async function search() {
@@ -92,13 +91,9 @@ export default function Matcher({ initial, initialQuery, initialWeights, topics 
         </div>
 
         <div className="mt-4 space-y-3" aria-live="polite">
-          {simulated && (
+          {result.meta.stage === "preview" && (
             <Notice tone="violet">
-              <strong className="font-medium">Simulated data.</strong>{" "}
-              {/* Preview rows are the hand-set fallback when the computed receipts can't load. */}
-              {result.meta.stage === "preview"
-                ? "Everyone below is fictional. Preview data: scores are illustrative."
-                : "Everyone below is fictional, and so is the work their scores come from."}
+              <strong className="font-medium">Preview data.</strong> Scores are illustrative.
             </Notice>
           )}
           {error && <Notice tone="red">{ERRORS[error]}</Notice>}
@@ -121,7 +116,6 @@ export default function Matcher({ initial, initialQuery, initialWeights, topics 
                 <CandidateCard
                   candidate={c}
                   position={i + 1}
-                  simulated={simulated}
                   onOpen={() => setSelectedId(c.id)}
                 />
               </li>
@@ -130,7 +124,7 @@ export default function Matcher({ initial, initialQuery, initialWeights, topics 
         )}
       </section>
 
-      <CandidateDrawer candidate={selected} simulated={simulated} onClose={() => setSelectedId(null)} />
+      <CandidateDrawer candidate={selected} onClose={() => setSelectedId(null)} />
     </div>
   );
 }

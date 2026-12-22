@@ -6,11 +6,10 @@ import { SIGNALS, VERDICTS } from "./copy";
 type Props = {
   candidate: Candidate;
   position: number;
-  simulated: boolean;
   onOpen: () => void;
 };
 
-export function CandidateCard({ candidate: c, position, simulated, onOpen }: Props) {
+export function CandidateCard({ candidate: c, position, onOpen }: Props) {
   // Same normalisation as the backend, so "local first" highlights a "local-first" chip.
   const shared = new Set(c.overlap.map(norm));
   return (
@@ -31,7 +30,6 @@ export function CandidateCard({ candidate: c, position, simulated, onOpen }: Pro
               </button>
             </h3>
             <span className="text-sm text-zinc-500">{c.handle}</span>
-            {simulated && <SimulatedTag />}
           </div>
           <p className="mt-0.5 text-sm text-zinc-600 dark:text-zinc-400">{c.headline}</p>
         </div>
@@ -146,14 +144,6 @@ export function Avatar({
       className={`${box} flex shrink-0 items-center justify-center rounded-full bg-zinc-100 font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300`}
     >
       {initials}
-    </span>
-  );
-}
-
-export function SimulatedTag() {
-  return (
-    <span className="rounded-full bg-violet-50 px-2 py-0.5 text-[11px] font-medium text-violet-700 ring-1 ring-violet-600/20 ring-inset dark:bg-violet-950 dark:text-violet-300 dark:ring-violet-400/30">
-      Simulated
     </span>
   );
 }

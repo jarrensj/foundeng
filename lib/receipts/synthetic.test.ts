@@ -233,13 +233,18 @@ test("hero events lie inside the window", () => {
   }
 });
 
-test("all data is synthetic with null URLs and fictional orgs", () => {
+test("all data is synthetic with null URLs, demo orgs and no fictional labels", () => {
   for (const c of [...buildSamples(), ...buildEdgeCases().map((e) => e.raw)]) {
     assert.equal(c.mode, "synthetic");
     assert.deepEqual(c.socials, { x: null, github: null, site: null });
     for (const s of c.sources) assert.equal(s.url, null, s.id);
-    for (const p of c.peers) if (p.company) assert.match(p.company, /\(fictional\)$/);
-    for (const s of c.sources) for (const m of s.excerpt.matchAll(/\b[A-Z]\w+ (?:\w+ )?Co\./g)) assert.ok(s.excerpt.includes(m[0] + " (fictional)"), s.id);
+    for (const p of c.peers) if (p.company) assert.match(p.company, /^Demo /);
+    const texts = [
+      ...c.sources.map((s) => s.excerpt),
+      ...c.posts.map((p) => p.text),
+      ...c.peers.flatMap((p) => [p.authorRole, p.company ?? ""]),
+    ];
+    for (const t of texts) assert.doesNotMatch(t, /fictional|simulated/i);
   }
 });
 

@@ -2,16 +2,15 @@ import { useEffect, useRef, useState } from "react";
 import { SIGNAL_KEYS } from "@/lib/receipts/types";
 import type { Candidate, EvidenceItem } from "@/lib/receipts/types";
 import { SIGNALS, formatDate } from "./copy";
-import { Avatar, SimulatedTag, VerdictTag } from "./candidate-card";
+import { Avatar, VerdictTag } from "./candidate-card";
 
 type Props = {
   candidate: Candidate | null;
-  simulated: boolean;
   onClose: () => void;
 };
 
 /** Right-hand drawer with everything behind one candidate's score. */
-export function CandidateDrawer({ candidate, simulated, onClose }: Props) {
+export function CandidateDrawer({ candidate, onClose }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -39,7 +38,6 @@ export function CandidateDrawer({ candidate, simulated, onClose }: Props) {
       {candidate && (
         <Body
           c={candidate}
-          simulated={simulated}
           onClose={() => ref.current?.close()}
         />
       )}
@@ -47,7 +45,7 @@ export function CandidateDrawer({ candidate, simulated, onClose }: Props) {
   );
 }
 
-function Body({ c, simulated, onClose }: { c: Candidate; simulated: boolean; onClose: () => void }) {
+function Body({ c, onClose }: { c: Candidate; onClose: () => void }) {
   const evidence = Object.values(c.evidence);
   const socials = (
     [
@@ -66,7 +64,6 @@ function Body({ c, simulated, onClose }: { c: Candidate; simulated: boolean; onC
             <h2 id="drawer-title" className="text-lg font-semibold">
               {c.name}
             </h2>
-            {simulated && <SimulatedTag />}
           </div>
           <p className="text-sm text-zinc-500">{c.handle}</p>
           <p className="mt-1 text-sm text-zinc-700 dark:text-zinc-300">{c.headline}</p>
@@ -90,12 +87,6 @@ function Body({ c, simulated, onClose }: { c: Candidate; simulated: boolean; onC
       </header>
 
       <div className="flex-1 space-y-4 overflow-y-auto px-6 py-6">
-        {simulated && (
-          <p className="rounded-lg bg-violet-50 px-3 py-2 text-xs text-violet-800 dark:bg-violet-950 dark:text-violet-300">
-            This person and their work are fictional. Use this to try the flow, not to contact anyone.
-          </p>
-        )}
-
         <Section title="In short">
           <p className="text-sm leading-6">{c.tldr}</p>
           {c.badges.length > 0 && (
@@ -317,7 +308,7 @@ function EvidenceRow({ e }: { e: EvidenceItem }) {
       <p className="flex flex-wrap items-center gap-x-2 text-xs text-zinc-500">
         <span className="font-medium text-zinc-700 dark:text-zinc-300">{e.source}</span>
         <span>{formatDate(e.at)}</span>
-        <span>{e.provenance === "synthetic" ? "simulated" : "retrieved"}</span>
+        {e.provenance === "retrieved" && <span>retrieved</span>}
         {e.kind === "aggregate" && <span>summary of {e.sourceIds.length} items</span>}
       </p>
       <blockquote className="mt-1 text-sm">“{e.excerpt}”</blockquote>
