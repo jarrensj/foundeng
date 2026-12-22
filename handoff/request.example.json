@@ -1,0 +1,17 @@
+{
+  "founderHandle": "@jarrensj",
+  "role": "eng",
+  "intent": "We're building a local-first developer tool; we need experience with sync, distributed systems and independent product releases.",
+  "interests": [
+    "local-first",
+    "devtools",
+    "distributed systems"
+  ],
+  "weights": {
+    "resilience": 25,
+    "launches": 25,
+    "online": 25,
+    "ownership": 25
+  },
+  "mode": "synthetic"
+}

@@ -1,0 +1,140 @@
+{
+  "candidates": [
+    {
+      "id": "dani",
+      "name": "Dani",
+      "handle": "@demo_dani",
+      "role": "gtm",
+      "mode": "synthetic",
+      "pfp": null,
+      "socials": {
+        "x": null,
+        "github": null,
+        "site": null
+      },
+      "topics": [
+        "growth",
+        "developer tools",
+        "campaigns"
+      ],
+      "headline": "Four campaign releases",
+      "sig": {
+        "resilience": 20,
+        "launches": 100,
+        "online": 60,
+        "ownership": 100
+      },
+      "coverage": {
+        "resilience": true,
+        "launches": true,
+        "online": true,
+        "ownership": true
+      },
+      "signalDetails": {
+        "resilience": {
+          "observed": null,
+          "cap": 100,
+          "unit": "preview score",
+          "scope": "illustrative preview"
+        },
+        "launches": {
+          "observed": null,
+          "cap": 100,
+          "unit": "preview score",
+          "scope": "illustrative preview"
+        },
+        "online": {
+          "observed": null,
+          "cap": 100,
+          "unit": "preview score",
+          "scope": "illustrative preview"
+        },
+        "ownership": {
+          "observed": null,
+          "cap": 100,
+          "unit": "preview score",
+          "scope": "illustrative preview"
+        }
+      },
+      "signalRefs": {
+        "resilience": [],
+        "launches": [],
+        "online": [],
+        "ownership": []
+      },
+      "company": {
+        "handle": null,
+        "verdict": "UNKNOWN",
+        "note": "Preview only",
+        "evidenceIds": []
+      },
+      "github": null,
+      "timeline": [
+        {
+          "id": "dani:preview:project",
+          "date": "2026-12-20T12:00:00Z",
+          "src": "Web",
+          "text": "Documented an onboarding campaign experiment.",
+          "evidenceIds": [
+            "dani:preview:project"
+          ]
+        }
+      ],
+      "badges": [
+        "SIMULATED WORK"
+      ],
+      "vouches": {
+        "n": 0,
+        "companies": [],
+        "replies": []
+      },
+      "tweets": [],
+      "evidence": {
+        "dani:preview:project": {
+          "id": "dani:preview:project",
+          "source": "Web",
+          "kind": "source",
+          "url": null,
+          "at": "2026-12-20T12:00:00Z",
+          "excerpt": "Documented an onboarding campaign experiment.",
+          "claim": "Documented an onboarding campaign experiment.",
+          "provenance": "synthetic",
+          "sourceIds": []
+        }
+      },
+      "tldr": "Documented an onboarding campaign experiment.",
+      "dm": "Hey Dani, I saw your work on onboarding experiment. Open to a short conversation about it?",
+      "questions": [
+        "What tradeoff did you make in onboarding experiment?",
+        "What would you improve if you built it again?"
+      ],
+      "copyRefs": {
+        "tldr": [
+          "dani:preview:project"
+        ],
+        "dm": [
+          "dani:preview:project"
+        ],
+        "questions": [
+          [
+            "dani:preview:project"
+          ],
+          [
+            "dani:preview:project"
+          ]
+        ]
+      },
+      "copySource": "template",
+      "score": 70,
+      "overlap": []
+    }
+  ],
+  "meta": {
+    "schemaVersion": "1",
+    "requestedMode": "synthetic",
+    "dataMode": "synthetic",
+    "stage": "preview",
+    "dataVersion": "preview-v1",
+    "intentStatus": "none"
+  }
+}

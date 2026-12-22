@@ -1,0 +1,81 @@
+{
+  "signalOrder": [
+    "resilience",
+    "launches",
+    "online",
+    "ownership"
+  ],
+  "presets": {
+    "balanced": {
+      "resilience": 25,
+      "launches": 25,
+      "online": 25,
+      "ownership": 25
+    },
+    "grit-max": {
+      "resilience": 70,
+      "launches": 10,
+      "online": 10,
+      "ownership": 10
+    },
+    "launch-proven": {
+      "resilience": 10,
+      "launches": 70,
+      "online": 10,
+      "ownership": 10
+    },
+    "manual": {
+      "resilience": 100,
+      "launches": 25,
+      "online": 25,
+      "ownership": 25
+    }
+  },
+  "rows": [
+    {
+      "id": "kai",
+      "raw": [
+        40,
+        100,
+        90,
+        100
+      ],
+      "scores": {
+        "balanced": 83,
+        "grit-max": 57,
+        "launch-proven": 93,
+        "manual": 64
+      }
+    },
+    {
+      "id": "mara",
+      "raw": [
+        100,
+        25,
+        94,
+        75
+      ],
+      "scores": {
+        "balanced": 74,
+        "grit-max": 89,
+        "launch-proven": 44,
+        "manual": 85
+      }
+    },
+    {
+      "id": "dani",
+      "raw": [
+        20,
+        100,
+        60,
+        100
+      ],
+      "scores": {
+        "balanced": 70,
+        "grit-max": 40,
+        "launch-proven": 88,
+        "manual": 49
+      }
+    }
+  ]
+}

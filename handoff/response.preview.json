@@ -1,0 +1,276 @@
+{
+  "candidates": [
+    {
+      "id": "kai",
+      "name": "Kai",
+      "handle": "@demo_kai",
+      "role": "eng",
+      "mode": "synthetic",
+      "pfp": null,
+      "socials": {
+        "x": null,
+        "github": null,
+        "site": null
+      },
+      "topics": [
+        "local-first",
+        "devtools",
+        "distributed systems"
+      ],
+      "headline": "Four documented releases",
+      "sig": {
+        "resilience": 40,
+        "launches": 100,
+        "online": 90,
+        "ownership": 100
+      },
+      "coverage": {
+        "resilience": true,
+        "launches": true,
+        "online": true,
+        "ownership": true
+      },
+      "signalDetails": {
+        "resilience": {
+          "observed": null,
+          "cap": 100,
+          "unit": "preview score",
+          "scope": "illustrative preview"
+        },
+        "launches": {
+          "observed": null,
+          "cap": 100,
+          "unit": "preview score",
+          "scope": "illustrative preview"
+        },
+        "online": {
+          "observed": null,
+          "cap": 100,
+          "unit": "preview score",
+          "scope": "illustrative preview"
+        },
+        "ownership": {
+          "observed": null,
+          "cap": 100,
+          "unit": "preview score",
+          "scope": "illustrative preview"
+        }
+      },
+      "signalRefs": {
+        "resilience": [],
+        "launches": [],
+        "online": [],
+        "ownership": []
+      },
+      "company": {
+        "handle": null,
+        "verdict": "UNKNOWN",
+        "note": "Preview only",
+        "evidenceIds": []
+      },
+      "github": "Illustrative project activity",
+      "timeline": [
+        {
+          "id": "kai:preview:project",
+          "date": "2026-12-20T12:00:00Z",
+          "src": "GitHub",
+          "text": "Published four versions of a typed sync SDK.",
+          "evidenceIds": [
+            "kai:preview:project"
+          ]
+        }
+      ],
+      "badges": [
+        "SIMULATED WORK"
+      ],
+      "vouches": {
+        "n": 0,
+        "companies": [],
+        "replies": []
+      },
+      "tweets": [],
+      "evidence": {
+        "kai:preview:project": {
+          "id": "kai:preview:project",
+          "source": "GitHub",
+          "kind": "source",
+          "url": null,
+          "at": "2026-12-20T12:00:00Z",
+          "excerpt": "Published four versions of a typed sync SDK.",
+          "claim": "Published four versions of a typed sync SDK.",
+          "provenance": "synthetic",
+          "sourceIds": []
+        }
+      },
+      "tldr": "Published four versions of a typed sync SDK.",
+      "dm": "Hey Kai, I saw your work on typed sync SDK. Open to a short conversation about it?",
+      "questions": [
+        "What tradeoff did you make in typed sync SDK?",
+        "What would you improve if you built it again?"
+      ],
+      "copyRefs": {
+        "tldr": [
+          "kai:preview:project"
+        ],
+        "dm": [
+          "kai:preview:project"
+        ],
+        "questions": [
+          [
+            "kai:preview:project"
+          ],
+          [
+            "kai:preview:project"
+          ]
+        ]
+      },
+      "copySource": "template",
+      "score": 83,
+      "overlap": [
+        "local-first",
+        "devtools",
+        "distributed systems"
+      ]
+    },
+    {
+      "id": "mara",
+      "name": "Mara",
+      "handle": "@demo_mara",
+      "role": "eng",
+      "mode": "synthetic",
+      "pfp": null,
+      "socials": {
+        "x": null,
+        "github": null,
+        "site": null
+      },
+      "topics": [
+        "local-first",
+        "devtools",
+        "distributed systems"
+      ],
+      "headline": "187-day public demo streak",
+      "sig": {
+        "resilience": 100,
+        "launches": 25,
+        "online": 94,
+        "ownership": 75
+      },
+      "coverage": {
+        "resilience": true,
+        "launches": true,
+        "online": true,
+        "ownership": true
+      },
+      "signalDetails": {
+        "resilience": {
+          "observed": null,
+          "cap": 100,
+          "unit": "preview score",
+          "scope": "illustrative preview"
+        },
+        "launches": {
+          "observed": null,
+          "cap": 100,
+          "unit": "preview score",
+          "scope": "illustrative preview"
+        },
+        "online": {
+          "observed": null,
+          "cap": 100,
+          "unit": "preview score",
+          "scope": "illustrative preview"
+        },
+        "ownership": {
+          "observed": null,
+          "cap": 100,
+          "unit": "preview score",
+          "scope": "illustrative preview"
+        }
+      },
+      "signalRefs": {
+        "resilience": [],
+        "launches": [],
+        "online": [],
+        "ownership": []
+      },
+      "company": {
+        "handle": null,
+        "verdict": "UNKNOWN",
+        "note": "Preview only",
+        "evidenceIds": []
+      },
+      "github": "Illustrative project activity",
+      "timeline": [
+        {
+          "id": "mara:preview:project",
+          "date": "2026-12-20T12:00:00Z",
+          "src": "GitHub",
+          "text": "Demonstrated a replay debugger catching a duplicated queue job after a retry.",
+          "evidenceIds": [
+            "mara:preview:project"
+          ]
+        }
+      ],
+      "badges": [
+        "SIMULATED WORK"
+      ],
+      "vouches": {
+        "n": 0,
+        "companies": [],
+        "replies": []
+      },
+      "tweets": [],
+      "evidence": {
+        "mara:preview:project": {
+          "id": "mara:preview:project",
+          "source": "GitHub",
+          "kind": "source",
+          "url": null,
+          "at": "2026-12-20T12:00:00Z",
+          "excerpt": "Demonstrated a replay debugger catching a duplicated queue job after a retry.",
+          "claim": "Demonstrated a replay debugger catching a duplicated queue job after a retry.",
+          "provenance": "synthetic",
+          "sourceIds": []
+        }
+      },
+      "tldr": "Demonstrated a replay debugger catching a duplicated queue job after a retry.",
+      "dm": "Hey Mara, I saw your work on replay debugger. Open to a short conversation about it?",
+      "questions": [
+        "What tradeoff did you make in replay debugger?",
+        "What would you improve if you built it again?"
+      ],
+      "copyRefs": {
+        "tldr": [
+          "mara:preview:project"
+        ],
+        "dm": [
+          "mara:preview:project"
+        ],
+        "questions": [
+          [
+            "mara:preview:project"
+          ],
+          [
+            "mara:preview:project"
+          ]
+        ]
+      },
+      "copySource": "template",
+      "score": 74,
+      "overlap": [
+        "local-first",
+        "devtools",
+        "distributed systems"
+      ]
+    }
+  ],
+  "meta": {
+    "schemaVersion": "1",
+    "requestedMode": "synthetic",
+    "dataMode": "synthetic",
+    "stage": "preview",
+    "dataVersion": "preview-v1",
+    "intentStatus": "matched"
+  }
+}
