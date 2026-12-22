@@ -34,6 +34,8 @@ export default function Matcher({ initial, initialQuery, initialWeights, topics 
   const [weights, setWeights] = useState(initialWeights);
   const [result, setResult] = useState(initial);
   const [resultQuery, setResultQuery] = useState(initialQuery);
+  // True until the first search answers: the list on screen is still the one the page loaded with.
+  const firstLoad = result === initial;
   const [error, setError] = useState<ErrorKey | null>(null);
   const [pending, setPending] = useState(false);
   const [succeeded, setSucceeded] = useState(false);
@@ -290,9 +292,20 @@ export default function Matcher({ initial, initialQuery, initialWeights, topics 
             </button>
           </div>
         ) : (
-          <ol ref={list} className={`relative mt-4 space-y-3 transition-opacity ${pending ? "opacity-50" : ""}`}>
-            {visible.map((c) => (
-              <li key={c.id} data-key={c.id}>
+          <ol
+            ref={list}
+            className={`relative mt-4 space-y-3 transition-opacity ${pending ? "results-loading opacity-50" : ""}`}
+          >
+            {visible.map((c, i) => (
+              <li
+                key={c.id}
+                data-key={c.id}
+                // Only the first list rises in. It runs from the server-rendered HTML, before hydration, so
+                // nothing flashes. Later results enter through useFlipList instead.
+                className={firstLoad ? "motion-safe:animate-card-in" : undefined}
+                style={firstLoad ? { animationDelay: `${i * 60}ms` } : undefined}
+                onAnimationEnd={settle}
+              >
                 <CandidateCard
                   candidate={c}
                   position={candidates.findIndex((row) => row.id === c.id) + 1}
@@ -323,6 +336,15 @@ export default function Matcher({ initial, initialQuery, initialWeights, topics 
 /** Whether two searches ask the same thing. Weights re-rank locally, so they don't count. */
 function sameQuery(a: Query, b: Query): boolean {
   return a.role === b.role && a.intent === b.intent && a.interests.join("\n") === b.interests.join("\n");
+}
+
+/**
+ * Stop a card's entrance once it has played. React moves list items when they re-rank, and a
+ * moved element restarts its CSS animations, so without this a card would rise in again.
+ * @param e animationend from the list item or anything inside it
+ */
+function settle(e: React.AnimationEvent<HTMLLIElement>) {
+  if (e.target === e.currentTarget) e.currentTarget.style.animationName = "none";
 }
 
 /**

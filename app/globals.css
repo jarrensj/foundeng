@@ -26,6 +26,16 @@
     }
   }
 
+  /* Result cards rise in one after another on first load. */
+  --animate-card-in: card-in 480ms cubic-bezier(0.2, 0, 0, 1) backwards;
+
+  @keyframes card-in {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+  }
+
   /* Extra evidence rows ease in when the list expands. */
   --animate-evidence-in: evidence-in 280ms cubic-bezier(0.2, 0, 0, 1) backwards;
 
@@ -194,5 +204,42 @@ body::after {
   .candidate-drawer:not([open]),
   .candidate-drawer[open] {
     transform: none;
+  }
+}
+
+/*
+ * While a search runs, a soft sheen sweeps across the cards it is about to replace.
+ * It waits 150ms, so a fast answer never flashes it.
+ */
+.results-loading > li > article::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(100deg, transparent 35%, var(--sheen) 50%, transparent 65%) no-repeat;
+  background-size: 250% 100%;
+  animation: results-sheen 1.3s ease-in-out 150ms infinite backwards;
+  --sheen: rgb(24 24 27 / 0.08);
+}
+
+@media (prefers-color-scheme: dark) {
+  .results-loading > li > article::before {
+    --sheen: rgb(255 255 255 / 0.1);
+  }
+}
+
+@keyframes results-sheen {
+  from {
+    background-position: 150% 0;
+  }
+  to {
+    background-position: -50% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .results-loading > li > article::before {
+    display: none;
   }
 }
