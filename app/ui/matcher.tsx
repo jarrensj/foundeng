@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { rank } from "@/lib/receipts/rank";
 import type { MatchResponse, Role, Weights } from "@/lib/receipts/types";
 import { CandidateCard } from "./candidate-card";
@@ -32,9 +32,26 @@ export default function Matcher({ initial, initialQuery, initialWeights, topics 
   const [resultQuery, setResultQuery] = useState(initialQuery);
   const [error, setError] = useState<ErrorKey | null>(null);
   const [pending, setPending] = useState(false);
+  const [succeeded, setSucceeded] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const latest = useRef(0);
   const list = useRef<HTMLOListElement>(null);
+  const inputEpoch = useRef(0);
+  const successTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  function clearSucceeded() {
+    if (successTimer.current !== null) {
+      clearTimeout(successTimer.current);
+      successTimer.current = null;
+    }
+    setSucceeded(false);
+  }
+
+  useEffect(() => {
+    return () => {
+      if (successTimer.current !== null) clearTimeout(successTimer.current);
+    };
+  }, []);
 
   const candidates = useMemo(() => rank(result.candidates, weights), [result.candidates, weights]);
   // Cards slide to their new place when a weight change re-ranks them.
@@ -45,6 +62,8 @@ export default function Matcher({ initial, initialQuery, initialWeights, topics 
   async function search() {
     const id = ++latest.current;
     const sent = query;
+    const epoch = inputEpoch.current;
+    clearSucceeded();
     setPending(true);
     setError(null);
     try {
@@ -65,6 +84,14 @@ export default function Matcher({ initial, initialQuery, initialWeights, topics 
       }
       setResult(data as MatchResponse);
       setResultQuery(sent);
+      // Confirm only when this response still matches the fields on screen.
+      if (inputEpoch.current === epoch) {
+        setSucceeded(true);
+        successTimer.current = setTimeout(() => {
+          setSucceeded(false);
+          successTimer.current = null;
+        }, 1500);
+      }
     } catch {
       if (id === latest.current) setError("NETWORK");
     } finally {
@@ -77,9 +104,14 @@ export default function Matcher({ initial, initialQuery, initialWeights, topics 
       <aside className="space-y-6">
         <SearchPanel
           query={query}
-          onQueryChange={setQuery}
+          onQueryChange={(next) => {
+            inputEpoch.current += 1;
+            setQuery(next);
+            clearSucceeded();
+          }}
           suggestions={topics[query.role]}
           pending={pending}
+          succeeded={succeeded}
           dirty={dirty}
           onSubmit={search}
         />
