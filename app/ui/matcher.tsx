@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { rank } from "@/lib/receipts/rank";
 import type { AnalyzeRequest, AnalyzeResponse, MatchResponse, Role, Weights } from "@/lib/receipts/types";
 import { AnalysisResult } from "./analysis-result";
@@ -39,10 +39,16 @@ export default function Matcher({ initial, initialQuery, initialWeights, topics 
   const [succeeded, setSucceeded] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [drawerSection, setDrawerSection] = useState<DrawerSection>();
+  const [shortlisted, setShortlisted] = useState<Set<string>>(() => new Set());
+  const [shortlistOnly, setShortlistOnly] = useState(false);
   const latest = useRef(0);
   const list = useRef<HTMLOListElement>(null);
   const inputEpoch = useRef(0);
   const successTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const showAll = useRef<HTMLButtonElement>(null);
+  const filterBtn = useRef<HTMLButtonElement>(null);
+  const restoreStarId = useRef<string | null>(null);
+  const restoreFilterFocus = useRef(false);
 
   function clearSucceeded() {
     if (successTimer.current !== null) {
@@ -59,8 +65,14 @@ export default function Matcher({ initial, initialQuery, initialWeights, topics 
   }, []);
 
   const candidates = useMemo(() => rank(result.candidates, weights), [result.candidates, weights]);
+  const visible = useMemo(
+    () => (shortlistOnly ? candidates.filter((c) => shortlisted.has(c.id)) : candidates),
+    [candidates, shortlistOnly, shortlisted],
+  );
+  const shortlistedCount = candidates.filter((c) => shortlisted.has(c.id)).length;
+  const total = candidates.length === 1 ? "1 candidate" : `${candidates.length} candidates`;
   // Cards slide to their new place when a weight change re-ranks them.
-  useFlipList(list, candidates);
+  useFlipList(list, visible);
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const analyzeSeq = useRef(0);
   // Re-scored with the current weights, like every row in the list.
@@ -71,6 +83,43 @@ export default function Matcher({ initial, initialQuery, initialWeights, topics 
   const selected =
     candidates.find((c) => c.id === selectedId) ?? (analyzed?.id === selectedId ? analyzed : null);
   const dirty = JSON.stringify(query) !== JSON.stringify(resultQuery);
+  const shortlistEmpty = shortlistOnly && candidates.length > 0 && visible.length === 0;
+
+  // Unstarring the last visible card unmounts the list, so park focus on the empty-state action.
+  useEffect(() => {
+    if (shortlistEmpty && !selectedId) showAll.current?.focus();
+  }, [shortlistEmpty, selectedId]);
+
+  function toggleShortlist(id: string) {
+    setShortlisted((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+        // Filtered cards unmount on unstar, so keep focus on a remaining star.
+        if (shortlistOnly) {
+          const index = visible.findIndex((c) => c.id === id);
+          restoreStarId.current = visible[index + 1]?.id ?? visible[index - 1]?.id ?? null;
+        }
+      } else next.add(id);
+      return next;
+    });
+  }
+
+  useLayoutEffect(() => {
+    if (restoreFilterFocus.current && !shortlistOnly) {
+      restoreFilterFocus.current = false;
+      filterBtn.current?.focus();
+      return;
+    }
+    const id = restoreStarId.current;
+    if (shortlistEmpty) {
+      restoreStarId.current = null;
+      return;
+    }
+    if (!id) return;
+    restoreStarId.current = null;
+    list.current?.querySelector<HTMLElement>(`[data-key="${CSS.escape(id)}"] .shortlist-toggle`)?.focus();
+  }, [visible, shortlistOnly, shortlistEmpty]);
 
   async function search() {
     const id = ++latest.current;
@@ -168,9 +217,20 @@ export default function Matcher({ initial, initialQuery, initialWeights, topics 
 
       <section aria-labelledby="results-title" aria-busy={pending} className="min-w-0">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <h2 id="results-title" className="text-lg font-semibold">
-            {candidates.length === 1 ? "1 candidate" : `${candidates.length} candidates`}
-          </h2>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <h2 id="results-title" className="text-lg font-semibold">
+              {shortlistOnly ? `${visible.length} of ${total}` : total}
+            </h2>
+            <button
+              ref={filterBtn}
+              type="button"
+              aria-pressed={shortlistOnly}
+              onClick={() => setShortlistOnly((v) => !v)}
+              className="rounded-md border border-zinc-300 px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:border-zinc-500 aria-pressed:border-zinc-900 aria-pressed:bg-zinc-900 aria-pressed:text-white dark:border-zinc-700 dark:text-zinc-300 dark:aria-pressed:border-zinc-100 dark:aria-pressed:bg-zinc-100 dark:aria-pressed:text-zinc-900"
+            >
+              Shortlisted ({shortlistedCount})
+            </button>
+          </div>
           <p className="text-sm text-zinc-500">{statusLine(result.meta, resultQuery.role)}</p>
         </div>
 
@@ -211,17 +271,37 @@ export default function Matcher({ initial, initialQuery, initialWeights, topics 
               Try fewer topics, or pick one of the suggestions under Topics.
             </p>
           </div>
+        ) : shortlistEmpty ? (
+          <div className="mt-4 rounded-xl border border-dashed border-zinc-300 px-6 py-12 text-center dark:border-zinc-700">
+            <p className="font-medium">No shortlisted candidates</p>
+            <p className="mt-1 text-sm text-zinc-500">
+              Star someone from the list to keep them here.
+            </p>
+            <button
+              ref={showAll}
+              type="button"
+              onClick={() => {
+                restoreFilterFocus.current = true;
+                setShortlistOnly(false);
+              }}
+              className="mt-4 rounded-md border border-zinc-300 px-2.5 py-1.5 text-xs font-medium hover:border-zinc-500 dark:border-zinc-700 dark:hover:border-zinc-500"
+            >
+              Show all candidates
+            </button>
+          </div>
         ) : (
           <ol ref={list} className={`relative mt-4 space-y-3 transition-opacity ${pending ? "opacity-50" : ""}`}>
-            {candidates.map((c, i) => (
+            {visible.map((c) => (
               <li key={c.id} data-key={c.id}>
                 <CandidateCard
                   candidate={c}
-                  position={i + 1}
+                  position={candidates.findIndex((row) => row.id === c.id) + 1}
+                  shortlisted={shortlisted.has(c.id)}
                   onOpen={(section) => {
                     setSelectedId(c.id);
                     setDrawerSection(section);
                   }}
+                  onToggleShortlist={() => toggleShortlist(c.id)}
                 />
               </li>
             ))}
@@ -229,7 +309,13 @@ export default function Matcher({ initial, initialQuery, initialWeights, topics 
         )}
       </section>
 
-      <CandidateDrawer candidate={selected} section={drawerSection} onClose={() => setSelectedId(null)} />
+      <CandidateDrawer
+        candidate={selected}
+        section={drawerSection}
+        isShortlisted={(id) => shortlisted.has(id)}
+        onClose={() => setSelectedId(null)}
+        onToggleShortlist={toggleShortlist}
+      />
     </div>
   );
 }

@@ -54,6 +54,58 @@ body {
   color: var(--foreground);
 }
 
+/* Shortlist star: press scale, fill sweep, springy overshoot when starred. */
+.shortlist-toggle:active {
+  transform: scale(0.88);
+}
+
+.shortlist-star-fill {
+  clip-path: inset(100% 0 0 0);
+  transform: scale(0.72);
+  transform-origin: center;
+  transition:
+    clip-path 220ms cubic-bezier(0.2, 0, 0, 1),
+    transform 220ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.shortlist-toggle[aria-pressed="true"] .shortlist-star-fill {
+  clip-path: inset(0 0 0 0);
+  transform: scale(1);
+  animation: shortlist-star-pop 420ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes shortlist-star-pop {
+  0% {
+    transform: scale(0.72);
+  }
+  62% {
+    transform: scale(1.18);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shortlist-toggle,
+  .shortlist-toggle:active,
+  .shortlist-star-fill,
+  .shortlist-toggle[aria-pressed="true"] .shortlist-star-fill {
+    transform: none;
+    transition: none;
+    animation: none;
+  }
+
+  .shortlist-star-fill {
+    clip-path: none;
+    opacity: 0;
+  }
+
+  .shortlist-toggle[aria-pressed="true"] .shortlist-star-fill {
+    opacity: 1;
+  }
+}
+
 /*
  * Background texture, decorative only. Cards and panels keep their solid fills, so text
  * contrast doesn't change. ::before is a dot grid with a soft light at the top, fading out
