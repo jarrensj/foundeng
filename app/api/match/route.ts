@@ -3,7 +3,12 @@
  * Author: qdrtech
  * Date: 2026-12-21
  */
-import { executeMatch, MatchError, parseRequest } from "@/lib/receipts/match";
+import {
+  executeMatch,
+  LIVE_TOKEN_HEADER,
+  MatchError,
+  parseRequest,
+} from "@/lib/receipts/match";
 import type { MatchErrorCode } from "@/lib/receipts/match";
 import type { ErrorResponse } from "@/lib/receipts/types";
 
@@ -46,7 +51,8 @@ export async function POST(request: Request): Promise<Response> {
     return errorResponse("INVALID_REQUEST");
   }
   try {
-    return Response.json(await executeMatch(parseRequest(input)));
+    const liveToken = request.headers.get(LIVE_TOKEN_HEADER);
+    return Response.json(await executeMatch(parseRequest(input), { liveToken }));
   } catch (e) {
     if (e instanceof MatchError) return errorResponse(e.code);
     console.error("match failed", e);
