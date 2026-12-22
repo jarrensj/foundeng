@@ -5,8 +5,9 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { executeMatch, MatchError, parseRequest } from "./match";
+import { executeMatch, loadSnapshot, MatchError, parseRequest } from "./match";
 import type { MatchRequest, Weights } from "./types";
+import prepared from "./prepared.json";
 import { PREVIEW } from "./preview";
 
 const BALANCED: Weights = { resilience: 25, launches: 25, online: 25, ownership: 25 };
@@ -85,25 +86,25 @@ test("parseRequest drops unknown weight keys from the result object", () => {
   assert.deepEqual(Object.keys(r.weights), ["resilience", "launches", "online", "ownership"]);
 });
 
-test("balanced eng returns Kai 83 then Mara 74 on preview stage", async () => {
+test("balanced local-first eng returns Kai 83, Mara 74, Ines 59 on prepared stage", async () => {
   const res = await executeMatch(req({ intent: "local-first" }));
   assert.deepEqual(
     res.candidates.map((c) => [c.id, c.score]),
-    [["kai", 83], ["mara", 74]],
+    [["kai", 83], ["mara", 74], ["ines", 59]],
   );
   assert.deepEqual(res.candidates[0].overlap, ["local-first"]);
-  assert.equal(res.meta.stage, "preview");
+  assert.equal(res.meta.stage, "prepared");
   assert.equal(res.meta.dataMode, "synthetic");
-  assert.equal(res.meta.dataVersion, "preview-v1");
+  assert.equal(res.meta.dataVersion, "prepared-v1");
   assert.equal(res.meta.intentStatus, "matched");
   assert.equal(res.meta.schemaVersion, "1");
 });
 
-test("grit-max eng returns Mara 89 then Kai 57", async () => {
+test("grit-max eng puts Mara 89 ahead of Kai 57", async () => {
   const res = await executeMatch(req({ weights: GRIT }));
   assert.deepEqual(
     res.candidates.map((c) => [c.id, c.score]),
-    [["mara", 89], ["kai", 57]],
+    [["mara", 89], ["ines", 60], ["kai", 57], ["ren", 27], ["tomas", 22]],
   );
   assert.equal(res.meta.intentStatus, "none");
 });
@@ -114,15 +115,15 @@ test("manual 100/25/25/25 gives Mara 85 and Kai 64", async () => {
   );
   assert.deepEqual(
     res.candidates.map((c) => [c.id, c.score]),
-    [["mara", 85], ["kai", 64]],
+    [["mara", 85], ["kai", 64], ["ines", 60], ["ren", 34], ["tomas", 30]],
   );
 });
 
-test("gtm returns only Dani at 70", async () => {
+test("gtm returns only gtm rows, Dani 70 first", async () => {
   const res = await executeMatch(req({ role: "gtm" }));
   assert.deepEqual(
     res.candidates.map((c) => [c.id, c.score]),
-    [["dani", 70]],
+    [["dani", 70], ["yara", 60]],
   );
 });
 
@@ -130,7 +131,7 @@ test("all-zero weights fall back to balanced", async () => {
   const res = await executeMatch(
     req({ weights: { resilience: 0, launches: 0, online: 0, ownership: 0 } }),
   );
-  assert.deepEqual(res.candidates.map((c) => c.score), [83, 74]);
+  assert.deepEqual(res.candidates.map((c) => c.score), [83, 74, 59, 52, 50]);
 });
 
 test("unrelated explicit interest returns empty no_match", async () => {
@@ -141,20 +142,255 @@ test("unrelated explicit interest returns empty no_match", async () => {
 
 test("unknown intent text returns role pool with honest message", async () => {
   const res = await executeMatch(req({ intent: "something else entirely" }));
-  assert.equal(res.candidates.length, 2);
+  assert.equal(res.candidates.length, 5);
   assert.equal(res.meta.intentStatus, "unrecognized");
   assert.ok(res.meta.message);
 });
 
-test("live mode throws LIVE_UNAVAILABLE", async () => {
-  await assert.rejects(
-    executeMatch(req({ mode: "live" })),
-    (e: unknown) => e instanceof MatchError && e.code === "LIVE_UNAVAILABLE",
+const PAGE_TEXT =
+  "Replay Debugger: a local-first sync tool.\n\nBuilt and maintained by Ada Example.\n\nThe replay debugger records every sync attempt so a duplicate retry execution can be isolated offline.";
+
+/**
+ * Build a stub Exa search body with one supported work item.
+ * @returns the response body
+ */
+function exaBody(): Record<string, unknown> {
+  return {
+    requestId: "req-1",
+    results: [
+      {
+        id: "doc-1",
+        url: "https://example.com/replay-debugger",
+        title: "Replay Debugger",
+        author: null,
+        publishedDate: "2026-11-02T00:00:00.000Z",
+        text: PAGE_TEXT,
+      },
+    ],
+    output: {
+      content: {
+        people: [
+          {
+            name: "Ada Example",
+            profile_url: "https://example.com/ada",
+            work_url: "https://example.com/replay-debugger",
+            work_title: "Replay Debugger",
+            excerpt:
+              "The replay debugger records every sync attempt so a duplicate retry execution can be isolated offline.",
+            claim: "Built a local-first replay debugger for sync retries.",
+            work_kind: "project",
+            attribution: "Built and maintained by Ada Example.",
+          },
+        ],
+      },
+      grounding: [],
+    },
+  };
+}
+
+/**
+ * Run a body with stubbed live env and fetch, then restore both.
+ * @param env env values to set; undefined deletes the key
+ * @param stub replacement for globalThis.fetch
+ * @param fn test body
+ */
+async function withLive(
+  env: Record<string, string | undefined>,
+  stub: (...args: unknown[]) => Promise<Response>,
+  fn: () => Promise<void>,
+): Promise<void> {
+  const saved = Object.fromEntries(Object.keys(env).map((k) => [k, process.env[k]]));
+  const savedFetch = globalThis.fetch;
+  for (const [k, v] of Object.entries(env)) {
+    if (v === undefined) delete process.env[k];
+    else process.env[k] = v;
+  }
+  globalThis.fetch = stub as unknown as typeof fetch;
+  try {
+    await fn();
+  } finally {
+    globalThis.fetch = savedFetch;
+    for (const [k, v] of Object.entries(saved)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  }
+}
+
+const ON = {
+  RECEIPTS_LIVE: "1",
+  EXA_API_KEY: "test-key",
+  RECEIPTS_LIVE_TOKEN: undefined,
+  RECEIPTS_LIVE_MAX: "1000",
+};
+
+/**
+ * Assert that a promise rejects with a MatchError code.
+ * @param p promise to check
+ * @param code expected error code
+ */
+async function rejectsCode(p: Promise<unknown>, code: string): Promise<void> {
+  await assert.rejects(p, (e: unknown) => e instanceof MatchError && e.code === code);
+}
+
+test("live without env gives LIVE_UNAVAILABLE and makes no fetch", async () => {
+  let calls = 0;
+  await withLive(
+    { ...ON, RECEIPTS_LIVE: undefined, EXA_API_KEY: undefined },
+    async () => {
+      calls++;
+      return new Response("{}");
+    },
+    () => rejectsCode(executeMatch(req({ mode: "live" })), "LIVE_UNAVAILABLE"),
+  );
+  assert.equal(calls, 0);
+});
+
+test("live maps provider failures to LIVE_FAILED, LIVE_TIMEOUT, LIVE_UNAVAILABLE", async () => {
+  await withLive(ON, async () => new Response("secret", { status: 500 }), () =>
+    rejectsCode(executeMatch(req({ mode: "live" })), "LIVE_FAILED"),
+  );
+  await withLive(
+    ON,
+    async () => {
+      throw new DOMException("timed out", "TimeoutError");
+    },
+    () => rejectsCode(executeMatch(req({ mode: "live" })), "LIVE_TIMEOUT"),
+  );
+  await withLive(ON, async () => new Response("no", { status: 401 }), () =>
+    rejectsCode(executeMatch(req({ mode: "live" })), "LIVE_UNAVAILABLE"),
+  );
+  await withLive(ON, async () => new Response("{}", { status: 200 }), () =>
+    rejectsCode(executeMatch(req({ mode: "live" })), "LIVE_FAILED"),
   );
 });
 
-test("executeMatch does not mutate PREVIEW", async () => {
-  const before = JSON.stringify(PREVIEW);
+test("live returns validated live candidates with live meta", async () => {
+  await withLive(ON, async () => new Response(JSON.stringify(exaBody())), async () => {
+    const res = await executeMatch(
+      req({ mode: "live", interests: ["local-first"], intent: "sync retries" }),
+    );
+    assert.equal(res.candidates.length, 1);
+    const c = res.candidates[0];
+    assert.equal(c.mode, "live");
+    assert.deepEqual(c.overlap, ["local-first"]);
+    assert.equal(res.meta.stage, "live");
+    assert.equal(res.meta.dataMode, "live");
+    assert.equal(res.meta.requestedMode, "live");
+    assert.equal(res.meta.intentStatus, "live");
+    assert.match(res.meta.dataVersion, /^live-/);
+    assert.equal(res.meta.message, undefined);
+    for (const e of Object.values(c.evidence)) assert.equal(e.provenance, "retrieved");
+  });
+});
+
+test("live with no supported work returns empty list and honest message", async () => {
+  const empty = { ...exaBody(), output: { content: { people: [] }, grounding: [] } };
+  await withLive(ON, async () => new Response(JSON.stringify(empty)), async () => {
+    const res = await executeMatch(req({ mode: "live" }));
+    assert.deepEqual(res.candidates, []);
+    assert.equal(res.meta.message, "No attributable work found.");
+  });
+});
+
+test("executeMatch does not mutate the prepared snapshot", async () => {
+  const before = JSON.stringify(prepared);
   await executeMatch(req({ weights: GRIT, interests: ["devtools"] }));
-  assert.equal(JSON.stringify(PREVIEW), before);
+  assert.equal(JSON.stringify(prepared), before);
+});
+
+test("live token: missing or wrong gives 503 without fetch, right token reaches fetch", async () => {
+  let calls = 0;
+  const stub = async () => {
+    calls++;
+    return new Response(JSON.stringify(exaBody()));
+  };
+  const env = { ...ON, RECEIPTS_LIVE_TOKEN: "s3cret-token" };
+  await withLive(env, stub, async () => {
+    await rejectsCode(executeMatch(req({ mode: "live" })), "LIVE_UNAVAILABLE");
+    await rejectsCode(
+      executeMatch(req({ mode: "live" }), { liveToken: "wrong" }),
+      "LIVE_UNAVAILABLE",
+    );
+    await rejectsCode(
+      executeMatch(req({ mode: "live" }), { liveToken: "s3cret-tokeX" }),
+      "LIVE_UNAVAILABLE",
+    );
+    assert.equal(calls, 0);
+    const res = await executeMatch(req({ mode: "live" }), { liveToken: "s3cret-token" });
+    assert.equal(calls, 1);
+    assert.equal(res.candidates.length, 1);
+  });
+});
+
+test("live cap: RECEIPTS_LIVE_MAX reached gives 503 without fetch", async () => {
+  let calls = 0;
+  const stub = async () => {
+    calls++;
+    return new Response(JSON.stringify(exaBody()));
+  };
+  await withLive({ ...ON, RECEIPTS_LIVE_MAX: "0" }, stub, () =>
+    rejectsCode(executeMatch(req({ mode: "live" })), "LIVE_UNAVAILABLE"),
+  );
+  assert.equal(calls, 0);
+  await withLive(ON, stub, async () => {
+    await executeMatch(req({ mode: "live" }));
+  });
+  assert.equal(calls, 1);
+});
+
+test("synthetic mode ignores the live token", async () => {
+  await withLive({ ...ON, RECEIPTS_LIVE_TOKEN: "s3cret-token" }, async () => {
+    throw new Error("fetch must not run");
+  }, async () => {
+    const res = await executeMatch(req());
+    assert.equal(res.meta.stage, "prepared");
+  });
+});
+
+/**
+ * Deep-copy the real snapshot for a mutation test.
+ * @returns a mutable snapshot copy
+ */
+function snapCopy(): { version?: string; mode: string; candidates: { id: string; mode: string }[] } {
+  return JSON.parse(JSON.stringify(prepared));
+}
+
+test("loadSnapshot accepts the real snapshot as prepared", () => {
+  const pool = loadSnapshot(prepared);
+  assert.equal(pool.stage, "prepared");
+  assert.equal(pool.version, "prepared-v1");
+  assert.equal(pool.items.length, 7);
+});
+
+test("loadSnapshot falls back to preview on a broken envelope or row", () => {
+  const noVersion = snapCopy();
+  delete noVersion.version;
+  const blankVersion = { ...snapCopy(), version: "  " };
+  const liveEnvelope = { ...snapCopy(), mode: "live" };
+  const liveRow = snapCopy();
+  liveRow.candidates[1].mode = "live";
+  const dupIds = snapCopy();
+  dupIds.candidates[1].id = dupIds.candidates[0].id;
+  const empty = { ...snapCopy(), candidates: [] };
+  const badRow = snapCopy();
+  (badRow.candidates[0] as Record<string, unknown>).sig = null;
+  const cases: unknown[] = [
+    null,
+    [],
+    noVersion,
+    blankVersion,
+    liveEnvelope,
+    liveRow,
+    dupIds,
+    empty,
+    { ...snapCopy(), candidates: "x" },
+    badRow,
+  ];
+  for (const c of cases) {
+    const pool = loadSnapshot(c);
+    assert.equal(pool.stage, "preview");
+    assert.equal(pool.version, "preview-v1");
+    assert.equal(pool.items, PREVIEW);
+  }
 });
