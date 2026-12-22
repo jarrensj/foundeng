@@ -168,6 +168,23 @@ function syntheticPool(): SyntheticPool {
 }
 
 /**
+ * The request topics: explicit interests plus known role topics found in the
+ * intent, inferred the same way as a synthetic search.
+ * @param req role, intent and interests of a validated request
+ * @returns deduplicated topics in request spelling
+ */
+export function intentTopics(
+  req: Pick<MatchRequest, "role" | "intent" | "interests">,
+): string[] {
+  return selectPrepared(syntheticPool().items, {
+    ...req,
+    founderHandle: "",
+    weights: { resilience: 0, launches: 0, online: 0, ownership: 0 },
+    mode: "synthetic",
+  }).topics;
+}
+
+/**
  * Project a prepared row to a wire candidate.
  * @param p prepared row
  * @param topics request topics
@@ -202,12 +219,23 @@ async function discover(
       limit: MAX_LIVE_RESULTS,
     });
   } catch (e) {
-    const code = (e as { code?: unknown } | null)?.code;
-    if (LIVE_CODES.includes(code as MatchErrorCode))
-      fail(code as MatchErrorCode, "Live discovery failed");
-    console.error("live discovery failed", e);
-    fail("LIVE_FAILED", "Live discovery failed");
+    liveFailure(e);
   }
+}
+
+/**
+ * Map a live provider error to a MatchError. A coded LIVE_* error keeps its
+ * code; anything else becomes LIVE_FAILED. Provider text is never passed on.
+ * @param e error thrown by a live provider
+ * @returns never
+ * @throws MatchError with LIVE_UNAVAILABLE, LIVE_FAILED or LIVE_TIMEOUT
+ */
+export function liveFailure(e: unknown): never {
+  const code = (e as { code?: unknown } | null)?.code;
+  if (LIVE_CODES.includes(code as MatchErrorCode))
+    fail(code as MatchErrorCode, "Live discovery failed");
+  console.error("live discovery failed", e);
+  fail("LIVE_FAILED", "Live discovery failed");
 }
 
 /**
@@ -215,7 +243,7 @@ async function discover(
  * @param raw live raw candidate
  * @returns the prepared row, or null when extraction or validation fails
  */
-function prepareLive(raw: RawCandidate): Prepared | null {
+export function prepareLive(raw: RawCandidate): Prepared | null {
   try {
     const core = extract(raw);
     const p: Prepared = { ...core, ...template(core) };
@@ -282,10 +310,18 @@ function guardLive(opts: MatchOptions): void {
  * Spend one call from the per-process RECEIPTS_LIVE_MAX budget.
  * @throws MatchError with LIVE_UNAVAILABLE when the budget is spent
  */
-function spendLiveCall(): void {
+export function spendLiveCall(): void {
   if (liveCalls >= liveMax())
     fail("LIVE_UNAVAILABLE", "Live discovery budget is spent");
   liveCalls += 1;
+}
+
+/**
+ * Read how many live calls this process has spent from RECEIPTS_LIVE_MAX.
+ * @returns the number of spent live calls
+ */
+export function liveCallsSpent(): number {
+  return liveCalls;
 }
 
 /**
