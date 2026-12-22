@@ -68,7 +68,7 @@ function Body({ c, onClose }: { c: Candidate; onClose: () => void }) {
   return (
     <div className="flex h-full flex-col">
       <header className="flex items-start gap-4 border-b border-zinc-200 bg-white px-6 py-5 dark:border-zinc-800 dark:bg-zinc-950">
-        <Avatar name={c.name} pfp={c.pfp} size="lg" />
+        <Avatar seed={c.id} pfp={c.pfp} size="lg" />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <h2 id="drawer-title" className="text-lg font-semibold">
