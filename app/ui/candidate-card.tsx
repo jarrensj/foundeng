@@ -1,7 +1,9 @@
 import { norm } from "@/lib/receipts/rank";
 import { SIGNAL_KEYS } from "@/lib/receipts/types";
 import type { Candidate, Coverage, Signals } from "@/lib/receipts/types";
+import { useState } from "react";
 import { SIGNALS, VERDICTS } from "./copy";
+import { useTweenedNumber } from "./motion";
 
 type Props = {
   candidate: Candidate;
@@ -38,7 +40,7 @@ export function CandidateCard({ candidate: c, position, onOpen }: Props) {
 
       <p className="mt-4 text-sm leading-6">{c.tldr}</p>
 
-      <SignalBars sig={c.sig} coverage={c.coverage} />
+      <SignalBars sig={c.sig} coverage={c.coverage} position={position} />
 
       <div className="mt-4 flex flex-wrap items-center gap-1.5">
         {c.topics.map((t) => (
@@ -75,10 +77,12 @@ export function CandidateCard({ candidate: c, position, onOpen }: Props) {
   );
 }
 
-function SignalBars({ sig, coverage }: { sig: Signals; coverage: Coverage }) {
+function SignalBars({ sig, coverage, position }: { sig: Signals; coverage: Coverage; position: number }) {
+  // Bars fill in top card first. Fixed at mount so re-ranking doesn't change a finished delay.
+  const [stagger] = useState(() => (position - 1) * 60);
   return (
     <div className="mt-4 grid gap-x-6 gap-y-2 sm:grid-cols-2">
-      {SIGNAL_KEYS.map((k) => {
+      {SIGNAL_KEYS.map((k, i) => {
         const covered = coverage[k];
         const value = Math.max(0, Math.min(100, sig[k]));
         return (
@@ -87,8 +91,12 @@ function SignalBars({ sig, coverage }: { sig: Signals; coverage: Coverage }) {
             {covered ? (
               <span className="h-1.5 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
                 <span
-                  className="block h-full rounded-full bg-zinc-800 dark:bg-zinc-200"
-                  style={{ width: `${value}%` }}
+                  className="block h-full rounded-full bg-zinc-800 transition-[width] duration-500 motion-safe:animate-bar-fill dark:bg-zinc-200"
+                  style={{ width: `${value}%`, animationDelay: `${stagger + i * 50}ms` }}
+                  // Re-ranking moves cards in the DOM, which restarts CSS animations. Fill once only.
+                  onAnimationEnd={(e) => {
+                    e.currentTarget.style.animationName = "none";
+                  }}
                 />
               </span>
             ) : (
@@ -105,10 +113,12 @@ function SignalBars({ sig, coverage }: { sig: Signals; coverage: Coverage }) {
 }
 
 function Score({ score, position }: { score: number | null; position: number }) {
+  // Counts to the new score when a weight change moves it.
+  const shown = useTweenedNumber(score ?? 0);
   return (
     <div className="shrink-0 text-right">
       <p className="text-xs text-zinc-500 tabular-nums">#{position}</p>
-      <p className="text-3xl leading-tight font-semibold tracking-tight tabular-nums">{score ?? "–"}</p>
+      <p className="text-3xl leading-tight font-semibold tracking-tight tabular-nums">{score === null ? "–" : shown}</p>
       <p className="text-[11px] text-zinc-500">
         {score === null ? "no measured evidence" : "match score"}
       </p>
