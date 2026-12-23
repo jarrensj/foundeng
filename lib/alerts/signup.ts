@@ -126,7 +126,7 @@ export function unsubscribeUrl(origin: string, token: string): string {
  */
 export function confirmationText(sub: Pick<Subscription, "role" | "intent" | "interests" | "unsubscribe_token">, origin: string): string {
   return [
-    `founding engineer: you're set. We'll text you when new people match ${searchLabel(sub)}, at most once a day.`,
+    `antiResume: you're set. We'll text you when new people match ${searchLabel(sub)}, at most once a day.`,
     `Reply STOP to opt out, or stop just this search: ${unsubscribeUrl(origin, sub.unsubscribe_token)}`,
   ].join("\n\n");
 }

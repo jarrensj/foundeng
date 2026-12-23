@@ -1,8 +1,8 @@
-# founding engineer
+# antiResume
 
 Find founding engineers and go-to-market hires by what they have actually shipped. Every score links back to the work behind it.
 
-Live: https://foundeng.vercel.app
+Live: https://antiresume.vercel.app
 
 ## What it does
 

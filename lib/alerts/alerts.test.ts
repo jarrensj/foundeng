@@ -127,8 +127,8 @@ test("alertsConfig: off unless every value is set and well-formed", () => {
 test("siteOrigin prefers the production domain on Vercel", () => {
   assert.equal(siteOrigin("http://localhost:3000/api/alerts", {}), "http://localhost:3000");
   assert.equal(
-    siteOrigin("https://preview.vercel.app/api/alerts", { VERCEL_PROJECT_PRODUCTION_URL: "foundeng.vercel.app" }),
-    "https://foundeng.vercel.app",
+    siteOrigin("https://preview.vercel.app/api/alerts", { VERCEL_PROJECT_PRODUCTION_URL: "antiresume.vercel.app" }),
+    "https://antiresume.vercel.app",
   );
 });
 

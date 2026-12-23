@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { UnsubscribeForm } from "@/app/ui/unsubscribe-form";
 
 export const metadata: Metadata = {
-  title: "Stop match alerts · founding engineer",
+  title: "Stop match alerts · antiResume",
   robots: { index: false, follow: false },
   // The token in this page's URL must never leak to another site.
   referrer: "no-referrer",

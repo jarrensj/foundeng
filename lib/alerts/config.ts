@@ -38,7 +38,7 @@ export function alertsConfig(env: Record<string, string | undefined> = process.e
  * The site's public origin for links in texts: the production domain on Vercel, else the request's own.
  * @param requestUrl the incoming request URL
  * @param env environment to read
- * @returns an origin such as https://foundeng.vercel.app
+ * @returns an origin such as https://antiresume.vercel.app
  */
 export function siteOrigin(requestUrl: string, env: Record<string, string | undefined> = process.env): string {
   const prod = env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
