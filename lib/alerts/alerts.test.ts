@@ -231,6 +231,7 @@ test("searchLabel and confirmationText stay short and single-line per part", () 
   const long = searchLabel({ role: "eng", intent: `a\n${"b".repeat(200)}`, interests: [] });
   assert.ok(long.length < 100 && !long.includes("\n") && long.includes("…"));
   assert.ok(!confirmationText(sub(), "https://x.test").includes(PHONE));
+  assert.match(confirmationText(sub(), "https://x.test"), /^antiResume: /);
 });
 
 type Call = { url: string; init: RequestInit };
