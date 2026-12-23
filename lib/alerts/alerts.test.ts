@@ -127,8 +127,8 @@ test("alertsConfig: off unless every value is set and well-formed", () => {
 test("siteOrigin prefers the production domain on Vercel", () => {
   assert.equal(siteOrigin("http://localhost:3000/api/alerts", {}), "http://localhost:3000");
   assert.equal(
-    siteOrigin("https://preview.vercel.app/api/alerts", { VERCEL_PROJECT_PRODUCTION_URL: "foundeng.vercel.app" }),
-    "https://foundeng.vercel.app",
+    siteOrigin("https://preview.vercel.app/api/alerts", { VERCEL_PROJECT_PRODUCTION_URL: "antiresume.vercel.app" }),
+    "https://antiresume.vercel.app",
   );
 });
 
@@ -231,6 +231,7 @@ test("searchLabel and confirmationText stay short and single-line per part", () 
   const long = searchLabel({ role: "eng", intent: `a\n${"b".repeat(200)}`, interests: [] });
   assert.ok(long.length < 100 && !long.includes("\n") && long.includes("…"));
   assert.ok(!confirmationText(sub(), "https://x.test").includes(PHONE));
+  assert.match(confirmationText(sub(), "https://x.test"), /^antiResume: /);
 });
 
 type Call = { url: string; init: RequestInit };

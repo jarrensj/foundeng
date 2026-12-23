@@ -13,8 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "founding engineer",
-  description: "founding engineer",
+  title: "antiResume",
+  description: "antiResume",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

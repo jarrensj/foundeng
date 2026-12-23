@@ -34,7 +34,7 @@ export async function POST(request: Request): Promise<Response> {
   if (!config) return alertsError("ALERTS_UNAVAILABLE");
   const phone = typeof body.phone === "string" ? normalizePhone(body.phone) : null;
   if (!phone) return alertsError("INVALID_PHONE");
-  const text = typeof body.text === "string" && body.text.trim() ? body.text.trim().slice(0, 500) : "founding engineer: test alert. Reply STOP to opt out.";
+  const text = typeof body.text === "string" && body.text.trim() ? body.text.trim().slice(0, 500) : "antiResume: test alert. Reply STOP to opt out.";
   try {
     const sent = await msgbubblesSender(config)({ to: phone, text, idempotencyKey: crypto.randomUUID() });
     return Response.json({ status: "sent", id: sent.id });

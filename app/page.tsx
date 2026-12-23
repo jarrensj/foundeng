@@ -45,7 +45,7 @@ export default async function Home() {
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 lg:py-14">
       <header className="mb-8 max-w-2xl">
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">founding engineer</h1>
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">antiResume</h1>
         <p className="mt-2 text-zinc-600 dark:text-zinc-400">
           Find candidates by what they have actually shipped. Every score links back to the work
           behind it.
